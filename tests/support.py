@@ -11,7 +11,7 @@ import sys
 import threading
 import time
 import wave
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -138,12 +138,15 @@ class Peer:
 @contextmanager
 def ws_server(script):
     """Run `script(peer)` for each connection; yields (ws url, list of peers). Errors in the script surface at the end."""
-    listener, peers, errors = socket.create_server(("127.0.0.1", 0)), [], []
+    listener, peers, errors, stopping = socket.create_server(("127.0.0.1", 0)), [], [], threading.Event()
+    listener.settimeout(0.1)
 
     def serve() -> None:
-        while True:
+        while not stopping.is_set():
             try:
                 sock, _ = listener.accept()
+            except TimeoutError:
+                continue
             except OSError:
                 return
             with sock:
@@ -160,7 +163,9 @@ def ws_server(script):
     try:
         yield f"ws://127.0.0.1:{listener.getsockname()[1]}/v1/realtime", peers
     finally:
-        listener.shutdown(socket.SHUT_RDWR)
+        stopping.set()
+        with suppress(OSError):
+            listener.shutdown(socket.SHUT_RDWR)
         listener.close()
         thread.join(5)
     if errors:

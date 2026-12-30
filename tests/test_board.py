@@ -61,7 +61,8 @@ class BusyLockTest(unittest.TestCase):
             self.assertFalse(BUSY_FILE.exists())
 
     def test_signals_run_the_clean_up(self):
-        script = ("import sys, time\nfrom pathlib import Path\nfrom shared_pour_coach.hal.board import BusyLock\n"
+        script = ("import signal, sys, time\nfrom pathlib import Path\nfrom shared_pour_coach.hal.board import BusyLock\n"
+                  "for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):\n    signal.signal(s, signal.SIG_DFL)\n"
                   "try:\n    with BusyLock(Path(sys.argv[1])):\n        print('ready', flush=True)\n        time.sleep(30)\n"
                   "finally:\n    print('closed', flush=True)\n")
         for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
