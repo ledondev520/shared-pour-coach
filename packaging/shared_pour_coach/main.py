@@ -15,11 +15,16 @@ SETTINGS = Path("/root/shared_pour_coach.env")
 
 
 def load_settings(path: Path = SETTINGS) -> None:
-    if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            name, found, value = line.partition("=")
-            if found and not line.lstrip().startswith("#"):
-                os.environ.setdefault(name.strip(), value.strip().strip("'\""))
+    try:
+        if not path.is_file():
+            return
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        name, found, value = line.partition("=")
+        if found and not line.lstrip().startswith("#"):
+            os.environ.setdefault(name.strip(), value.strip().strip("'\""))
 
 
 def arguments() -> list[str]:

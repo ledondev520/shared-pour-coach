@@ -372,7 +372,11 @@ class KeywordSpotter:
     THRESHOLD = 0.1
 
     def __init__(self) -> None:
-        if not self.MODEL.exists():
+        try:
+            present = self.MODEL.exists()
+        except OSError:
+            present = False
+        if not present:
             raise RuntimeError(f"没有唤醒词模型 {self.MODEL}")
         from maix import nn
 
