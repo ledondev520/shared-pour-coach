@@ -47,7 +47,7 @@ python3 tools/check_demo.py          # 单元测试、示例回放、评测、�
 python3 -m shared_pour_coach replay  # 只看示例的那一杯：什么时候说了什么
 ```
 
-然后用浏览器打开 `docs/sample/index.html`：可以点每一句提示，看当时的屏幕、曲线和模型给的依据。GitHub 上只会显示它的源码，要在本地打开。
+在线直接打开交互演示页：<https://ledondev520.github.io/shared-pour-coach/>（或本地打开 `docs/sample/index.html`），可以点每一句提示，看当时的屏幕、曲线和模型给的依据。
 
 其他命令：
 
