@@ -1,0 +1,311 @@
+"""Write docs/sample/index.html and docs/hud/*.svg from the replayed demo cup and the stored benchmark.
+
+    python3 tools/build_showcase.py
+
+Nothing on the page is typed in by hand except the sentences that explain a rule, so it changes only when
+the code, the demo recording or the benchmark does. tests/ and tools/check_demo.py fail when it is out of date.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import re
+import sys
+import zlib
+from html import escape
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "eval")]
+
+from benchmark import RESULT, SYSTEMS, faults, rows  # noqa: E402
+
+from shared_pour_coach import __version__  # noqa: E402
+from shared_pour_coach.cli import DEMO, screens  # noqa: E402
+from shared_pour_coach.hal.camera import replay_frame  # noqa: E402
+from shared_pour_coach.hal.display import FLOW_BAND, bed_line, clock, layout, to_svg  # noqa: E402
+from shared_pour_coach.hal.pixels import read_ppm  # noqa: E402
+from shared_pour_coach.hal.scale import load_replay  # noqa: E402
+from shared_pour_coach.models import BedReport, Phase  # noqa: E402
+from shared_pour_coach.providers.minicpm_openai import MODELS  # noqa: E402
+from shared_pour_coach.providers.offline import OfflineProvider  # noqa: E402
+from shared_pour_coach.recipe import default_recipe  # noqa: E402
+from shared_pour_coach.session import FIXED_LINES, run_replay  # noqa: E402
+
+PAGE, HUD = ROOT / "docs/sample/index.html", ROOT / "docs/hud"
+OPEN_AT = "wall_pour"  # the moment the page shows first: only the camera could have caught it
+PHASES = {Phase.BEAN_SCAN: "扫豆袋", Phase.PREP_DOSE: "称粉", Phase.BREWING: "冲煮", Phase.POST_BREW_REVIEW: "复盘"}
+
+# Per cue: which model role was behind it, and the rule that let it through.
+RULES = {
+    "scan_start": ("", "点了屏幕上的“扫豆袋”。"),
+    "scan_retry": ("ocr", "图太糊。置信度低于 0.6 就不采用，请对方靠近。"),
+    "bean": ("ocr", "豆名和处理法都认出来了。日晒豆的默认水温从 92 度改成 90 度。"),
+    "dose": ("", "读数稳住 1.2 秒就锁定粉量，水量按 1:16 算。"),
+    "stage": ("", "下一段快到了，按配方和秤上的计时提前说。"),
+    "near": ("", "照现在的流速，2 秒后就到目标。"),
+    "answer": ("omni", "问的是画面里的事，所以连同当时的画面一起问模型。"),
+    "wall_pour": ("vision", "连续两张图都看到水流冲到滤纸，秤也确认正在注水，才开口。光看秤，这一段完全正常。"),
+    "adjusted": ("router", "听懂了是改水量。新水量在允许的范围内，才改配方。"),
+    "hold": ("vision", "按计时该注下一段了，但刚看到的液面还高，所以往后推。"),
+    "drain": ("", "总水量到了，水流也停了。"),
+    "drained": ("vision", "连续两张图都看到液面很低。秤分不出滴完没有。"),
+    "review": ("", "秤上的计时停了。"),
+    "ask_taste": ("bed", "粉床已经看过。接下来问口感，因为画面尝不出味道。"),
+    "result": ("router", "口感偏酸，加上冲过滤纸，合成一条建议：研磨和注水各最多改一处。"),
+}
+WORDS = {"pour": {"center": "水流在中心", "ring": "水流绕圈", "wall": "水流冲到滤纸", "none": "没有注水"},
+         "slurry": {"low": "液面低", "ok": "液面正常", "high": "液面高"}}
+MISTAKES = {"flow_fast": "流速过快", "overpour": "注多了", "late": "注晚了", "scale_lost": "秤断开", "wall_pour": "水流冲到滤纸", "slurry_high": "液面太高",
+            "channeling": "粉床冲出坑", "bloom_dry": "有干粉", "bloom_weak": "鼓泡弱"}
+LEVELS = {"high": 442, "ok": 468, "low": 494}  # y of the three slurry levels in the chart
+WIDTH, LEFT, RIGHT, SPAN_S = 960, 64, 944, 140
+
+
+def table(head: tuple, body: list, kind: str, caption: str = "") -> str:
+    """Cells are HTML already; the first one of each row names it."""
+    lines = [f'<table class="{kind}">'] + ([f"<caption>{caption}</caption>"] if caption else [])
+    lines.append("<thead><tr>" + "".join(f'<th scope="col">{cell}</th>' for cell in head) + "</tr></thead><tbody>")
+    lines += [f'<tr><th scope="row">{row[0]}</th>' + "".join(f"<td>{cell}</td>" for cell in row[1:]) + "</tr>" for row in body]
+    return "\n".join(lines + ["</tbody></table>"])
+
+
+def looked(result: dict) -> str:
+    return "，".join(WORDS[key][result[key]] for key in WORDS)
+
+
+class Cup:
+    """The demo cup, replayed once: its audit trail and what was on the screen at every cue."""
+
+    def __init__(self) -> None:
+        self.records, self.moments = load_replay(DEMO), []
+
+        def watch(now: int, engine, cues: list) -> None:
+            for cue in cues:
+                self.moments.append((cue, engine.phase, layout(engine.view(now))))
+
+        self.audit = run_replay(self.records, OfflineProvider(), session="demo", folder=DEMO.parent, on_tick=watch).completed[0]
+        self.said = {v["t_ms"]: v["text"] for v in self.audit["voice"]}
+        first = next(c for c in self.audit["cues"] if c["code"] == "stage")
+        self.start_ms = first["t_ms"] - first["timer_ms"]
+        self.end_s = self.audit["brew"]["timer_ms"] / 1000
+
+    def brew_s(self, t_ms: int) -> float | None:
+        s = (t_ms - self.start_ms) / 1000
+        return round(s, 1) if 0 <= s < self.end_s else None
+
+    def number(self, code: str) -> int:
+        """The first moment with this cue."""
+        return next(i for i, (cue, *_) in enumerate(self.moments) if cue.code == code)
+
+    def call_behind(self, cue) -> dict | None:
+        role = RULES[cue.code][0]
+        return next((c for c in reversed(self.audit["model_calls"]) if c["role"] == role and c["t_ms"] + c["latency_ms"] <= cue.t_ms), None)
+
+    def picture(self, t_ms: int) -> str:
+        """The synthetic picture that was newest at that moment."""
+        record = next(r for r in reversed(self.records) if "frame" in r and r["t"] <= t_ms)
+        png = read_ppm(replay_frame(record["frame"], t_ms, DEMO.parent).data).png()
+        return f'<img alt="当时送给模型的合成画面" src="data:image/png;base64,{base64.b64encode(png).decode()}">'
+
+    # --- parts of the page
+
+    def screens(self) -> str:
+        opened = self.number(OPEN_AT)
+        return "\n".join(f'<div role="img" aria-label="屏幕：{escape(cue.text)}" data-moment="{i}"{"" if i == opened else " hidden"}>{to_svg(ops)}</div>'
+                         for i, (cue, _, ops) in enumerate(self.moments))
+
+    def answered(self, call: dict) -> list[tuple[str, str]]:
+        role, result = call["role"], call["result"]
+        sure = f"，置信度 {result.get('confidence', 0):.2f}"
+        if role == "ocr":
+            return [("认出", (f"{result['name']}，{result['process']}" if result.get("name") else "什么都没认出来") + sure)]
+        if role == "vision":
+            return [("看到", looked(result) + sure)]
+        if role == "bed":
+            return [("看到", bed_line(BedReport(**result)) + sure)]
+        if role == "omni":
+            return [("听到", f"“{result['said']}”"), ("回答", result["text"])]
+        return [("听到", f"“{result.get('raw') or self.said[call['t_ms']]}”")]
+
+    def why(self) -> str:
+        opened, out = self.number(OPEN_AT), []
+        for i, (cue, *_) in enumerate(self.moments):
+            facts, call = [], self.call_behind(cue)
+            if "weight_g" in cue.evidence:
+                facts.append(("秤", f"{cue.evidence['weight_g']:.0f} 克，每秒 {max(0.0, cue.evidence['flow_gps']):.1f} 克"))
+            if call:
+                facts += self.answered(call) + [("真机上由", f"<code>{MODELS[call['role']]}</code> 判断，这里由规则代答")]
+            image = self.picture(call["t_ms"]) if call and call["role"] in ("vision", "omni", "bed") else ""
+            listed = "".join(f"<dt>{name}</dt><dd>{text if '<code>' in text else escape(text)}</dd>" for name, text in facts)
+            out.append(f'<div data-moment="{i}"{"" if i == opened else " hidden"}>{image}<p>{RULES[cue.code][1]}</p>' + (f"<dl>{listed}</dl>" if facts else "") + "</div>")
+        return "\n".join(out)
+
+    def cues(self) -> str:
+        opened, out, last = self.number(OPEN_AT), [], None
+        for i, (cue, phase, _) in enumerate(self.moments):
+            if phase is not last:
+                out.append(("</ol>" if last else "") + f"<h3>{PHASES[phase]}</h3><ol>")
+                last = phase
+            s = self.brew_s(cue.t_ms)
+            out.append(f'<li><button type="button" data-show="{i}" aria-pressed="{"true" if i == opened else "false"}"><time>{clock(s) if s is not None else ""}</time>'
+                       f'<span>{escape(cue.text)}</span>' + ('<span class="warn">提醒</span>' if cue.level != "info" else "") + "</button></li>")
+        return "\n".join(out + ["</ol>"])
+
+    def points(self) -> list[tuple[float, float, float]]:
+        return [(t / 1000, w / 100, max(0, f) / 100) for t, w, f in self.audit["brew"]["points"]]
+
+    def looks(self) -> list[tuple[float, str, dict]]:
+        return [(self.brew_s(c["t_ms"]), c["reason"], c["result"]) for c in self.audit["model_calls"] if c["role"] == "vision"]
+
+    def chart(self) -> str:
+        """Four lanes on one time axis: what was said, water, flow, and the slurry as the camera saw it."""
+        def x(s: float) -> float:
+            return LEFT + (RIGHT - LEFT) * s / SPAN_S
+
+        def text(at_x: float, y: float, words: str, anchor: str = "start", kind: str = "") -> str:
+            return f'<text x="{at_x:.0f}" y="{y:.0f}" text-anchor="{anchor}"' + (f' class="{kind}"' if kind else "") + f">{escape(words)}</text>"
+
+        def line(y: float, kind: str) -> str:
+            return f'<line class="{kind}" x1="{LEFT}" x2="{RIGHT}" y1="{y:.1f}" y2="{y:.1f}"/>'
+
+        def grams(g: float) -> float:
+            return 258 - 170 * g / 250
+
+        def flow(f: float) -> float:
+            return 390 - 80 * f / 7
+
+        def trace(index: int, y) -> str:
+            return " ".join(f"{x(p[0]):.1f},{y(p[index]):.1f}" for p in points)
+
+        points, low, high = self.points(), *FLOW_BAND
+        out = [f'<svg id="plot" viewBox="0 0 {WIDTH} 546" tabindex="0" role="slider" aria-label="冲煮时间，用左右方向键移动" aria-valuemin="0" '
+               f'aria-valuemax="{points[-1][0]:.1f}" aria-valuenow="0" aria-valuetext="{clock(0)}">']
+        out += [text(LEFT, 14, "教练开口", kind="name"), text(LEFT, 76, "注水量（克）", kind="name"), text(LEFT, 298, "流速（克/秒）", kind="name"),
+                text(LEFT, 428, "画面里的液面", kind="name")]
+        for ticks, y in (((0, 100, 200), grams), ((0, 3, 6), flow)):
+            for value in ticks:
+                out += [line(y(value), "grid"), text(LEFT - 10, y(value) + 4, str(value), "end")]
+        out.append(f'<rect class="band" x="{LEFT}" width="{RIGHT - LEFT}" y="{flow(high):.1f}" height="{flow(low) - flow(high):.1f}"/>')
+        out.append(text(RIGHT, flow(high) + 16, f"每秒 {low:g} 到 {high:g} 克最稳", "end"))
+        for level, y in LEVELS.items():
+            out += [line(y, "grid"), text(LEFT - 10, y + 4, {"high": "高", "ok": "正常", "low": "低"}[level], "end")]
+        for stage in self.audit["recipe"]["stages"]:
+            out += [line(grams(stage["target_g"]), "target"), text(RIGHT, grams(stage["target_g"]) - 7, f"{stage['label']} {stage['target_g']:.0f} 克", "end")]
+        out += [text(x(s), 532, clock(s), "middle") for s in range(0, SPAN_S + 1, 20)]
+        out.append(f'<polygon class="wash" points="{x(points[0][0]):.1f},{grams(0):.1f} {trace(1, grams)} {x(points[-1][0]):.1f},{grams(0):.1f}"/>')
+        out += [f'<polyline class="water" points="{trace(index, y)}"/>' for index, y in ((1, grams), (2, flow))]
+        out.append(f'<line id="cursor" y1="26" y2="512" transform="translate({x(self.brew_s(self.moments[self.number(OPEN_AT)][0].t_ms)):.1f} 0)"/>')
+        out.append('<line id="hair" y1="26" y2="512" style="display: none"/>')
+        for s, _, seen in self.looks():
+            out.append(f'<circle class="saw" cx="{x(s):.1f}" cy="{LEVELS[seen["slurry"]]}" r="5"/>')
+            if seen["pour"] == "wall":
+                out.append(f'<circle class="wall" cx="{x(s):.1f}" cy="{LEVELS[seen["slurry"]]}" r="9"/>')
+        wall_s = [s for s, _, seen in self.looks() if seen["pour"] == "wall"]
+        high_s = [s for s, _, seen in self.looks() if seen["slurry"] == "high"]
+        out.append(text(x(wall_s[-1]) + 14, LEVELS["ok"] - 8, "带圈：水流冲到滤纸", kind="note"))
+        out.append(text(x(high_s[-1]) + 12, LEVELS["high"] + 4, f"液面还高，第 3 段推迟 {self.audit['brew']['held_ms'] / 1000:.1f} 秒", kind="note"))
+        for i, (cue, phase, _) in enumerate(self.moments):
+            s = self.brew_s(cue.t_ms)
+            if s is not None:
+                out.append(f'<circle class="cue{"" if cue.level == "info" else " alert"}" cx="{x(s):.1f}" cy="36" r="5"/>')
+                out.append(f'<circle class="hit" cx="{x(s):.1f}" cy="36" r="12" data-show="{i}"/>')
+        return "\n".join(out + ["</svg>"])
+
+    def numbers(self) -> str:
+        reasons = {"motion": "画面变了", "cadence": "隔太久没看", "boundary": "快到下一段", "confirm": "再确认一次", "anomaly": "秤的读数反常"}
+        trace = [(clock(s), f"{g:.1f}", f"{f:.1f}") for s, g, f in self.points()]
+        looks = [(clock(s), reasons[why], looked(seen), f"{seen['confidence']:.2f}") for s, why, seen in self.looks()]
+        return ('<div class="numbers"><div tabindex="0">' + table(("时间", "注水量，克", "流速，克/秒"), trace, "", "秤，每秒一行")
+                + '</div><div tabindex="0">' + table(("时间", "为什么看", "看到", "置信度"), looks, "", "送给视觉模型的每一张画面") + "</div></div>")
+
+    def story(self) -> str:
+        cue = self.moments[self.number(OPEN_AT)][0]
+        return (f"{clock(self.brew_s(cue.t_ms))} 秤上的水流是每秒 {cue.evidence['flow_gps']:.1f} 克，挑不出毛病，画面里水却冲到了滤纸上。"
+                f"后来第 3 段该注时，画面里的液面还高，教练让它等了 {self.audit['brew']['held_ms'] / 1000:.1f} 秒。")
+
+    def models(self) -> str:
+        audit, gate = self.audit, self.audit["vision_gate"]
+        said = [f"“{text}”" for text in self.said.values()]
+        before = default_recipe().water_g / default_recipe().dose_g * audit["dose"]["g"]
+
+        def row(task: str, role: str, given: str, changed: str, code: str = "") -> tuple:
+            if code:
+                i = self.number(code)
+                s = self.brew_s(self.moments[i][0].t_ms)
+                link = f'<a href="#cup" data-show="{i}">看 {clock(s) if s is not None else PHASES[self.moments[i][1]]}</a>'
+            return task, f"<code>{MODELS[role]}</code>", escape(given), escape(changed), link if code else ""
+
+        return table(("要做的事", "真机上的模型", "它拿到什么，看出什么", "因此改变了什么", "那一刻"), [
+            row("认豆袋", "ocr", f"前两张太糊，第三张认出{audit['bean']['name']}，{audit['bean']['process']}", "不用手填豆子，水温按日晒豆改成 90 度", "bean"),
+            row("冲煮中看水流", "vision", f"{gate['frames']} 帧里只送出 {sum(gate['calls'].values())} 帧，连续两张看到水流冲到滤纸", "提醒收回中心，稳流扣一分", "wall_pour"),
+            row("冲煮中看液面", "vision", "该注第 3 段时，液面还高", f"第 3 段推迟 {audit['brew']['held_ms'] / 1000:.1f} 秒", "hold"),
+            row("判断滴完没有", "vision", "连续两张液面很低", f"总时长按 {clock(audit['brew']['drained_s'])} 算，不等人按停", "drained"),
+            row("回答提问", "omni", f"{said[0]}，加上当时的画面", self.moments[self.number("answer")][0].text, "answer"),
+            row("听懂要求", "router", said[1], f"总水量从 {before:.0f} 克改成 {audit['recipe']['water_g']:.0f} 克", "adjusted"),
+            row("冲完看粉床", "bed", bed_line(BedReport(**audit["bed"])), "收尾扣一分", "ask_taste"),
+            row("整理口感", "router", said[2], audit["next_cup"], "result"),
+            row("说话", "tts", f"{len(FIXED_LINES)} 句固定提示，加上每一段的播报", "提前合成好存在本机，冲煮时不等网络"),
+        ], "models")
+
+
+def shown(item: dict, system: str) -> str:
+    """One scenario, one system, in words."""
+    result = item[system]
+    parts = [f"{c['delay_s']:.1f} 秒后指出{MISTAKES[c['mistake']]}" for c in result["caught"] if c["delay_s"] is not None]
+    parts += [f"没指出{MISTAKES[c['mistake']]}" for c in result["caught"] if c["delay_s"] is None]
+    if result["false_alarms"]:
+        parts.append(f"误报 {len(result['false_alarms'])} 次")
+    if checks := result.get("checks"):
+        parts.append(f"功能检查 {sum(c['ok'] for c in checks)}/{len(checks)}")
+    return "，".join(parts) or ("没测" if item["coach"].get("checks") else "没有误报")
+
+
+def benchmark_parts(result: dict) -> dict[str, str]:
+    coach = result["summary"]["coach"]
+    gate, skills = coach["vision_gate"], coach["skills"].values()
+    missed = [f"{item['title']}（{title}）：{shown(item, system)}" for item in result["scenarios"] for system, title in SYSTEMS.items() if faults(item, system)]
+    return {
+        "result": table(("指标", *SYSTEMS.values()), [tuple(map(escape, row)) for row in rows(result)], "result"),
+        "gate": f"{gate['frames']} 帧画面里只送出 {gate['calls']} 帧，占 {gate['share']:.0%}。认豆袋、看粉床、听指令这些功能检查通过 "
+                f"{sum(v['passed'] for v in skills)}/{sum(v['total'] for v in skills)} 项。",
+        "faults": "<ul>" + "".join(f"<li>{escape(line)}</li>" for line in missed) + "</ul>",
+        "total": str(result["scenario_count"]),
+        "scenarios": table(("场景", *SYSTEMS.values()), [(escape(item["title"]), *(shown(item, system) for system in SYSTEMS)) for item in result["scenarios"]], "wide"),
+    }
+
+
+def build() -> dict[Path, str]:
+    """Every generated file and what it should hold."""
+    cup = Cup()
+    data = {"width": WIDTH, "left": LEFT, "right": RIGHT, "span": SPAN_S, "cues": [cup.brew_s(cue.t_ms) for cue, *_ in cup.moments],
+            "points": [(s, f"{g:.1f}", f"{f:.1f}", clock(s)) for s, g, f in cup.points()], "seen": [(s, f"{clock(s)} 看到{looked(seen)}") for s, _, seen in cup.looks()]}
+    parts = {"count": str(len(cup.moments)), "screens": cup.screens(), "why": cup.why(), "cues": cup.cues(), "story": cup.story(), "chart": cup.chart(),
+             "numbers": cup.numbers(), "models": cup.models(), "version": __version__, "data": json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")}
+    parts |= benchmark_parts(json.loads(RESULT.read_text(encoding="utf-8")))
+    page = Path(__file__).with_name("showcase.html").read_text(encoding="utf-8")
+    page = re.sub(r"\{\{(\w+)\}\}", lambda slot: parts[slot[1]], page)
+    return {PAGE: page} | {HUD / f"{name}.svg": to_svg(ops) + "\n" for name, ops in screens(cup.records, DEMO.parent).items()}
+
+
+def _unpacked(text: str) -> str:
+    """Compare pictures by their pixels: two machines may compress the same PNG differently."""
+    def digest(found: re.Match) -> str:
+        png = base64.b64decode(found[1])  # written by Raster.png: IDAT is always the second chunk
+        return hashlib.sha256(zlib.decompress(png[41:41 + int.from_bytes(png[33:37], "big")])).hexdigest()
+
+    return re.sub(r'data:image/png;base64,([^"]+)', digest, text)
+
+
+def stale() -> list[str]:
+    """Generated files that are missing or no longer match the code."""
+    return [str(path.relative_to(ROOT)) for path, text in build().items()
+            if not path.exists() or _unpacked(path.read_text(encoding="utf-8")) != _unpacked(text)]
+
+
+if __name__ == "__main__":
+    for path, text in build().items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        print(f"{path.relative_to(ROOT)}  {len(text.encode()) / 1024:.0f} KB")

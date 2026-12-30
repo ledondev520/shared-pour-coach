@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
+<rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
+<text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">分杯教练</text>
+<text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">秤在线 80%</text>
+<rect x="24" y="76" width="592" height="252" rx="20" fill="#fffef9"/>
+<text x="48" y="137.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">示例豆</text>
+<text x="48" y="187.52" font-size="32" fill="#4a5144" text-anchor="start">哥伦比亚 慧兰 · 水洗</text>
+<text x="48" y="224.64" font-size="24" fill="#62665a" text-anchor="start">黄金赏味峰 · 还能冲 4 杯</text>
+<rect x="48" y="268" width="544" height="2" rx="0" fill="#dbddd2"/>
+<text x="48" y="309.52" font-size="32" fill="#385b43" text-anchor="start">15 g · 240 g · 1:16 · 92°C</text>
+<rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
+<text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">说“开始冲煮”</text>
+</svg>

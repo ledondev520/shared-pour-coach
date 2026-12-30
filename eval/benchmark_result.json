@@ -1,0 +1,1809 @@
+{
+ "schema": "shared-pour-coach/benchmark@1",
+ "note": "合成场景 + 离线规则 provider：只验证状态机、门控、融合和冷却这套离线流程，不代表真实 MiniCPM 的识别准确率，也不是松果 CAM 实机结果。 Synthetic scenes and a rule-based stand-in: this checks the offline harness, not MiniCPM's accuracy and not live PineaCAM hardware.",
+ "synthetic": true,
+ "live_hardware": false,
+ "provider": "offline",
+ "scenario_count": 42,
+ "summary": {
+  "baseline": {
+   "mistakes": {
+    "scale": {
+     "caught": 5,
+     "total": 5,
+     "median_delay_s": 1.9
+    },
+    "camera": {
+     "caught": 0,
+     "total": 15,
+     "median_delay_s": null
+    }
+   },
+   "problem_cues": 8,
+   "false_alarms": 3,
+   "stages_announced": {
+    "done": 125,
+    "total": 125
+   },
+   "spoken_per_min": {
+    "median": 2.8,
+    "max": 3.7
+   }
+  },
+  "coach": {
+   "mistakes": {
+    "scale": {
+     "caught": 5,
+     "total": 5,
+     "median_delay_s": 1.9
+    },
+    "camera": {
+     "caught": 13,
+     "total": 15,
+     "median_delay_s": 3.1
+    }
+   },
+   "problem_cues": 25,
+   "false_alarms": 0,
+   "stages_announced": {
+    "done": 125,
+    "total": 125
+   },
+   "spoken_per_min": {
+    "median": 3.6,
+    "max": 4.7
+   },
+   "skills": {
+    "advice": {
+     "passed": 5,
+     "total": 5
+    },
+    "answer": {
+     "passed": 2,
+     "total": 2
+    },
+    "bed": {
+     "passed": 4,
+     "total": 4
+    },
+    "command": {
+     "passed": 6,
+     "total": 6
+    },
+    "decision": {
+     "passed": 1,
+     "total": 1
+    },
+    "fallback": {
+     "passed": 5,
+     "total": 5
+    },
+    "ocr": {
+     "passed": 21,
+     "total": 21
+    },
+    "taste": {
+     "passed": 1,
+     "total": 1
+    }
+   },
+   "vision_gate": {
+    "frames": 11383,
+    "calls": 1259,
+    "share": 0.111
+   }
+  }
+ },
+ "scenarios": [
+  {
+   "id": "normal_3_stage",
+   "group": "normal",
+   "title": "三段式，一切正常",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "normal_light_steam",
+   "group": "normal",
+   "title": "三段式，薄蒸汽",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 16,
+      "cadence": 6,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "normal_ten_stage",
+   "group": "normal",
+   "title": "吧台十段式，一切正常",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 10,
+    "spoken_per_min": 3.7
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 10,
+    "spoken_per_min": 4.0,
+    "checks": [],
+    "vision": {
+     "frames": 359,
+     "calls": {
+      "motion": 19,
+      "cadence": 5,
+      "boundary": 27,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "normal_dim_light",
+   "group": "normal",
+   "title": "三段式，灯光偏暗",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 10,
+      "cadence": 8,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "fast_flow",
+   "group": "flow",
+   "title": "第二段流速 10 g/s",
+   "baseline": {
+    "said": [
+     "31.9s flow_fast"
+    ],
+    "caught": [
+     {
+      "mistake": "flow_fast",
+      "seen_by": "scale",
+      "delay_s": 1.9
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2
+   },
+   "coach": {
+    "said": [
+     "31.9s flow_fast"
+    ],
+    "caught": [
+     {
+      "mistake": "flow_fast",
+      "seen_by": "scale",
+      "delay_s": 1.9
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "anomaly": 5,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "fast_flow_channeling",
+   "group": "flow",
+   "title": "流速过快并冲出坑",
+   "baseline": {
+    "said": [
+     "31.9s flow_fast"
+    ],
+    "caught": [
+     {
+      "mistake": "flow_fast",
+      "seen_by": "scale",
+      "delay_s": 1.9
+     },
+     {
+      "mistake": "channeling",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2
+   },
+   "coach": {
+    "said": [
+     "31.9s flow_fast",
+     "35.4s channeling"
+    ],
+    "caught": [
+     {
+      "mistake": "flow_fast",
+      "seen_by": "scale",
+      "delay_s": 1.9
+     },
+     {
+      "mistake": "channeling",
+      "seen_by": "camera",
+      "delay_s": 2.4
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 4.0,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "anomaly": 5,
+      "confirm": 2
+     }
+    }
+   }
+  },
+  {
+   "id": "channeling_calm_flow",
+   "group": "flow",
+   "title": "流速正常但粉床有坑",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "channeling",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [
+     "38.0s channeling"
+    ],
+    "caught": [
+     {
+      "mistake": "channeling",
+      "seen_by": "camera",
+      "delay_s": 3.0
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 21,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 4
+     }
+    }
+   }
+  },
+  {
+   "id": "overpour",
+   "group": "flow",
+   "title": "第二段多注 25 克",
+   "baseline": {
+    "said": [
+     "54.0s overpour"
+    ],
+    "caught": [
+     {
+      "mistake": "overpour",
+      "seen_by": "scale",
+      "delay_s": 1.0
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2
+   },
+   "coach": {
+    "said": [
+     "54.0s overpour"
+    ],
+    "caught": [
+     {
+      "mistake": "overpour",
+      "seen_by": "scale",
+      "delay_s": 1.0
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 6,
+      "boundary": 6,
+      "anomaly": 3,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "late_pour",
+   "group": "flow",
+   "title": "第三段晚了 14 秒",
+   "baseline": {
+    "said": [
+     "83.1s late"
+    ],
+    "caught": [
+     {
+      "mistake": "late",
+      "seen_by": "scale",
+      "delay_s": 1.1
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.9
+   },
+   "coach": {
+    "said": [
+     "83.1s late"
+    ],
+    "caught": [
+     {
+      "mistake": "late",
+      "seen_by": "scale",
+      "delay_s": 1.1
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.3,
+    "checks": [],
+    "vision": {
+     "frames": 329,
+     "calls": {
+      "motion": 21,
+      "cadence": 7,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "wall_pour",
+   "group": "wall",
+   "title": "第二段冲到滤纸",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [
+     "35.5s wall_pour"
+    ],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": 3.5
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 4
+     }
+    }
+   }
+  },
+  {
+   "id": "wall_pour_high_slurry",
+   "group": "wall",
+   "title": "冲壁并且液面太高",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": null
+     },
+     {
+      "mistake": "slurry_high",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [
+     "34.0s wall_pour",
+     "44.0s slurry_high",
+     "73.0s hold",
+     "80.4s slurry_high"
+    ],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": 4.0
+     },
+     {
+      "mistake": "slurry_high",
+      "seen_by": "camera",
+      "delay_s": 3.1
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 4.0,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 7,
+      "cadence": 13,
+      "boundary": 7,
+      "confirm": 5
+     }
+    }
+   }
+  },
+  {
+   "id": "wall_pour_in_steam",
+   "group": "wall",
+   "title": "蒸汽里冲壁",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [
+     "82.5s wall_pour"
+    ],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": 5.5
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 21,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 3
+     }
+    }
+   }
+  },
+  {
+   "id": "ten_stage_wall_pour",
+   "group": "wall",
+   "title": "十段式，第 6 到 8 段冲壁",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 10,
+    "spoken_per_min": 3.7
+   },
+   "coach": {
+    "said": [
+     "88.0s wall_pour",
+     "114.5s wall_pour"
+    ],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": 6.1
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 10,
+    "spoken_per_min": 4.7,
+    "checks": [],
+    "vision": {
+     "frames": 359,
+     "calls": {
+      "motion": 17,
+      "cadence": 5,
+      "boundary": 27,
+      "confirm": 4
+     }
+    }
+   }
+  },
+  {
+   "id": "slurry_still_high",
+   "group": "wall",
+   "title": "下水慢，下一段该注时液面还高",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "slurry_high",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.5
+   },
+   "coach": {
+    "said": [
+     "46.0s slurry_high",
+     "73.0s hold",
+     "80.4s slurry_high"
+    ],
+    "caught": [
+     {
+      "mistake": "slurry_high",
+      "seen_by": "camera",
+      "delay_s": 3.6
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.5,
+    "checks": [
+     {
+      "skill": "decision",
+      "what": "brew.held_ms",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 339,
+     "calls": {
+      "motion": 8,
+      "cadence": 16,
+      "boundary": 7,
+      "confirm": 4
+     }
+    }
+   }
+  },
+  {
+   "id": "hard_wall_in_fog",
+   "group": "hard",
+   "title": "浓雾里冲壁：看不清就不该硬说",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "hard_short_wall",
+   "group": "hard",
+   "title": "只冲壁 2 秒",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [
+     "40.0s wall_pour"
+    ],
+    "caught": [
+     {
+      "mistake": "wall_pour",
+      "seen_by": "camera",
+      "delay_s": 2.0
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 2
+     }
+    }
+   }
+  },
+  {
+   "id": "hard_faint_crater",
+   "group": "hard",
+   "title": "坑很浅",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "channeling",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "channeling",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 22,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "bloom_dry_patch",
+   "group": "bloom",
+   "title": "闷蒸有干粉",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "bloom_dry",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [
+     "16.0s bloom_dry"
+    ],
+    "caught": [
+     {
+      "mistake": "bloom_dry",
+      "seen_by": "camera",
+      "delay_s": 11.0
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 22,
+      "cadence": 5,
+      "confirm": 3,
+      "boundary": 6
+     }
+    }
+   }
+  },
+  {
+   "id": "bloom_stale",
+   "group": "bloom",
+   "title": "豆子不新鲜，几乎不鼓泡",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "bloom_weak",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [
+     "10.5s bloom_weak"
+    ],
+    "caught": [
+     {
+      "mistake": "bloom_weak",
+      "seen_by": "camera",
+      "delay_s": 2.5
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 26,
+      "confirm": 3,
+      "cadence": 4,
+      "boundary": 6
+     }
+    }
+   }
+  },
+  {
+   "id": "steam_fog",
+   "group": "view",
+   "title": "浓蒸汽 25 秒",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "fallback",
+      "what": "cue:view_lost",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 16,
+      "cadence": 7,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "kettle_in_view",
+   "group": "view",
+   "title": "壶挡住镜头 20 秒",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [
+     {
+      "skill": "fallback",
+      "what": "cue:view_lost",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 18,
+      "cadence": 7,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "hand_passes",
+   "group": "view",
+   "title": "手晃过 2 秒，不该出声",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 22,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "lights_out",
+   "group": "view",
+   "title": "关灯，画面全黑",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [
+     {
+      "skill": "fallback",
+      "what": "cue:view_lost",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 8,
+      "cadence": 2,
+      "boundary": 3
+     }
+    }
+   }
+  },
+  {
+   "id": "one_bad_frame",
+   "group": "view",
+   "title": "单帧误判，不该出声",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "model_outage",
+   "group": "view",
+   "title": "视觉模型整杯不可用",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [
+     {
+      "skill": "fallback",
+      "what": "cue:view_lost",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6
+     }
+    }
+   }
+  },
+  {
+   "id": "scale_dropout",
+   "group": "scale",
+   "title": "第三段前秤断开 12 秒",
+   "baseline": {
+    "said": [
+     "71.5s scale_lost"
+    ],
+    "caught": [
+     {
+      "mistake": "scale_lost",
+      "seen_by": "scale",
+      "delay_s": 3.5
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6
+   },
+   "coach": {
+    "said": [
+     "71.5s scale_lost"
+    ],
+    "caught": [
+     {
+      "mistake": "scale_lost",
+      "seen_by": "scale",
+      "delay_s": 3.5
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 4.0,
+    "checks": [],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "swirl",
+   "group": "scale",
+   "title": "中途提起滤杯晃 3 秒，不算结束",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "fallback",
+      "what": "brew.timer_ms",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "label_zh",
+   "group": "label",
+   "title": "中文豆袋",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0,
+    "checks": [
+     {
+      "skill": "ocr",
+      "what": "bean.name",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.origin",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.process",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.roast_date",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.notes",
+      "ok": true
+     }
+    ],
+    "vision": null
+   }
+  },
+  {
+   "id": "label_en",
+   "group": "label",
+   "title": "英文豆袋",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0,
+    "checks": [
+     {
+      "skill": "ocr",
+      "what": "bean.name",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.origin",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.process",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.roast_date",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.notes",
+      "ok": true
+     }
+    ],
+    "vision": null
+   }
+  },
+  {
+   "id": "label_table",
+   "group": "label",
+   "title": "OCR 输出成表格",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0,
+    "checks": [
+     {
+      "skill": "ocr",
+      "what": "bean.name",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.origin",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.process",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.roast_date",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.notes",
+      "ok": true
+     }
+    ],
+    "vision": null
+   }
+  },
+  {
+   "id": "label_blurred",
+   "group": "label",
+   "title": "先糊后清",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0,
+    "checks": [
+     {
+      "skill": "ocr",
+      "what": "bean.name",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "cue:scan_retry",
+      "ok": true
+     }
+    ],
+    "vision": null
+   }
+  },
+  {
+   "id": "label_vague_date",
+   "group": "label",
+   "title": "日期有歧义，必须留空",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0,
+    "checks": [
+     {
+      "skill": "ocr",
+      "what": "bean.name",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.process",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.roast_date",
+      "ok": true
+     },
+     {
+      "skill": "ocr",
+      "what": "bean.notes",
+      "ok": true
+     }
+    ],
+    "vision": null
+   }
+  },
+  {
+   "id": "bed_tilted",
+   "group": "bed",
+   "title": "粉床偏斜",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "bed",
+      "what": "bed.flatness",
+      "ok": true
+     },
+     {
+      "skill": "advice",
+      "what": "next_cup",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "bed_clogged",
+   "group": "bed",
+   "title": "细粉堵塞，下水慢",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "slurry_high",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.3
+   },
+   "coach": {
+    "said": [
+     "91.5s slurry_high"
+    ],
+    "caught": [
+     {
+      "mistake": "slurry_high",
+      "seen_by": "camera",
+      "delay_s": 2.7
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.9,
+    "checks": [
+     {
+      "skill": "bed",
+      "what": "bed.fines",
+      "ok": true
+     },
+     {
+      "skill": "advice",
+      "what": "next_cup",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 369,
+     "calls": {
+      "motion": 30,
+      "cadence": 7,
+      "boundary": 6,
+      "confirm": 2
+     }
+    }
+   }
+  },
+  {
+   "id": "bed_crater",
+   "group": "bed",
+   "title": "中心被冲出坑",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "bed",
+      "what": "bed.flatness",
+      "ok": true
+     },
+     {
+      "skill": "advice",
+      "what": "next_cup",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "bed_high_wall",
+   "group": "bed",
+   "title": "挂壁多",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "bed",
+      "what": "bed.wall",
+      "ok": true
+     },
+     {
+      "skill": "advice",
+      "what": "next_cup",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "ask_amount",
+   "group": "voice",
+   "title": "问这段注到多少",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [
+     {
+      "skill": "answer",
+      "what": "cue:answer",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "ask_level",
+   "group": "voice",
+   "title": "问液面，必须看画面",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "slurry_high",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [
+     "43.0s slurry_high",
+     "73.0s hold",
+     "80.4s slurry_high"
+    ],
+    "caught": [
+     {
+      "mistake": "slurry_high",
+      "seen_by": "camera",
+      "delay_s": 2.1
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 4.0,
+    "checks": [
+     {
+      "skill": "answer",
+      "what": "cue:answer",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 8,
+      "cadence": 12,
+      "boundary": 7,
+      "confirm": 4
+     }
+    }
+   }
+  },
+  {
+   "id": "set_water",
+   "group": "voice",
+   "title": "冲到一半改总水量",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.0
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 4.0,
+    "checks": [
+     {
+      "skill": "command",
+      "what": "recipe.water_g",
+      "ok": true
+     },
+     {
+      "skill": "command",
+      "what": "cue:stage",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 18,
+      "cadence": 6,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "set_stages",
+   "group": "voice",
+   "title": "开始前把十段改成三段",
+   "baseline": {
+    "said": [
+     "8.2s overpour",
+     "34.4s overpour",
+     "46.9s overpour"
+    ],
+    "caught": [],
+    "false_alarms": [
+     "8.2s overpour",
+     "34.4s overpour",
+     "46.9s overpour"
+    ],
+    "stages_announced": 3,
+    "spoken_per_min": 3.0
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.7,
+    "checks": [
+     {
+      "skill": "command",
+      "what": "cue:stage",
+      "ok": true
+     },
+     {
+      "skill": "command",
+      "what": "brew.pours.#",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 359,
+     "calls": {
+      "motion": 27,
+      "cadence": 6,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "refuse_bad_water",
+   "group": "voice",
+   "title": "离谱的水量要拒绝",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [
+     {
+      "skill": "command",
+      "what": "recipe.water_g",
+      "ok": true
+     },
+     {
+      "skill": "command",
+      "what": "cue:refused",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "taste_sour",
+   "group": "voice",
+   "title": "说出口感，得到下一杯建议",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "taste",
+      "what": "taste.verdict",
+      "ok": true
+     },
+     {
+      "skill": "advice",
+      "what": "next_cup",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  }
+ ]
+}

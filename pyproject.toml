@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shared-pour-coach"
+description = "Hands-free pour-over coffee coach: a BOOKOO scale plus MiniCPM vision and voice, on a PineaCAM or a laptop"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT AND OFL-1.1"  # OFL-1.1 covers the bitmap font in hal/assets
+license-files = ["LICENSE", "shared_pour_coach/hal/assets/UNIFONT-LICENSE.txt"]
+dependencies = []  # keep it that way: the core runs on the standard library
+dynamic = ["version"]
+
+[project.optional-dependencies]
+ble = ["bleak"]
+camera = ["opencv-python-headless"]
+display = ["Pillow"]
+audio = ["sounddevice"]
+live = ["shared-pour-coach[ble,camera,display,audio]"]
+
+[project.scripts]
+shared-pour-coach = "shared_pour_coach.cli:main"
+
+[project.urls]
+Repository = "https://github.com/ledondev520/shared-pour-coach"
+
+[tool.setuptools.packages.find]
+include = ["shared_pour_coach*"]
+
+[tool.setuptools.package-data]
+"shared_pour_coach.hal" = ["assets/*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "shared_pour_coach.__version__" }

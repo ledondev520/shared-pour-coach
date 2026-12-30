@@ -1,0 +1,252 @@
+{
+  "name": "shared-pour-coach",
+  "version": "0.1.0",
+  "title": "分杯 · AI 陪同手冲教练",
+  "description": "看豆袋、看注水、看粉床的手冲咖啡教练：把电子秤读数和 MiniCPM 的画面判断合在一起，只在需要时说一句话。",
+  "license": "MIT",
+  "requires": "python>=3.10",
+  "command": [
+    "python3",
+    "skill/cli.py",
+    "{tool}",
+    "--json",
+    "{arguments}"
+  ],
+  "environment": {
+    "MAP_API_KEY": "可选，个人 MAP Key；没有就用离线规则",
+    "SHARED_POUR_MAP_BASE_URL": "可选，默认 https://api.modelbest.cn"
+  },
+  "tools": [
+    {
+      "name": "scan_bean",
+      "description": "识别咖啡豆袋或烘焙卡片，返回豆名、产地、处理法、烘焙日期、风味，以及建议配方。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "image_path": {
+            "type": "string",
+            "description": "图片路径：JPEG、PNG 或 PPM；没有相机时可用 eval/fixtures 里的 .json 合成画面"
+          }
+        },
+        "required": [
+          "image_path"
+        ]
+      }
+    },
+    {
+      "name": "coach_step",
+      "description": "手冲进行中，给出此刻该对冲煮者说的话。每隔几秒调用一次；一次误看不会出声，画面上的问题要连续两次看到才提醒。不传秤读数时读吧台状态接口。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "timer_s": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 900,
+            "description": "秤上的计时，秒"
+          },
+          "weight_g": {
+            "type": "number",
+            "minimum": -1000,
+            "maximum": 3000,
+            "description": "秤上的重量，克"
+          },
+          "flow_gps": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 100,
+            "description": "水流，克每秒"
+          },
+          "image_path": {
+            "type": "string",
+            "description": "图片路径：JPEG、PNG 或 PPM；没有相机时可用 eval/fixtures 里的 .json 合成画面"
+          },
+          "observation": {
+            "type": "object",
+            "description": "自己看过画面时直接给判断，不必再传图片",
+            "properties": {
+              "view": {
+                "type": "string",
+                "enum": [
+                  "clear",
+                  "steam",
+                  "blocked",
+                  "dark"
+                ]
+              },
+              "pour": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "center",
+                  "ring",
+                  "wall"
+                ]
+              },
+              "slurry": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "low",
+                  "high"
+                ]
+              },
+              "bloom": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "active",
+                  "weak",
+                  "dry_patch"
+                ]
+              },
+              "channeling": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "suspected",
+                  "clear"
+                ]
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "dose_g": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 45,
+            "description": "粉量，克，默认 15"
+          },
+          "water_g": {
+            "type": "number",
+            "minimum": 60,
+            "maximum": 800,
+            "description": "总水量，克，默认粉量的 16 倍"
+          },
+          "stages": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "分几段注水，默认 3"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "review_bed",
+      "description": "看冲完后的粉床，判断平整度、挂壁和细粉堵塞，给出下一杯怎么改。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "image_path": {
+            "type": "string",
+            "description": "图片路径：JPEG、PNG 或 PPM；没有相机时可用 eval/fixtures 里的 .json 合成画面"
+          },
+          "timer_s": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 900,
+            "description": "秤上的计时，秒"
+          },
+          "weight_g": {
+            "type": "number",
+            "minimum": -1000,
+            "maximum": 3000,
+            "description": "秤上的重量，克"
+          },
+          "dose_g": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 45,
+            "description": "粉量，克，默认 15"
+          },
+          "water_g": {
+            "type": "number",
+            "minimum": 60,
+            "maximum": 800,
+            "description": "总水量，克，默认粉量的 16 倍"
+          },
+          "stages": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "分几段注水，默认 3"
+          }
+        },
+        "required": [
+          "image_path"
+        ]
+      }
+    },
+    {
+      "name": "ask_coach",
+      "description": "回答冲煮者的一句话。如果那句话其实是命令，例如改水量，就返回动作和数值。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "冲煮者的原话"
+          },
+          "image_path": {
+            "type": "string",
+            "description": "图片路径：JPEG、PNG 或 PPM；没有相机时可用 eval/fixtures 里的 .json 合成画面"
+          },
+          "timer_s": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 900,
+            "description": "秤上的计时，秒"
+          },
+          "weight_g": {
+            "type": "number",
+            "minimum": -1000,
+            "maximum": 3000,
+            "description": "秤上的重量，克"
+          },
+          "flow_gps": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 100,
+            "description": "水流，克每秒"
+          },
+          "dose_g": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 45,
+            "description": "粉量，克，默认 15"
+          },
+          "water_g": {
+            "type": "number",
+            "minimum": 60,
+            "maximum": 800,
+            "description": "总水量，克，默认粉量的 16 倍"
+          },
+          "stages": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "分几段注水，默认 3"
+          }
+        },
+        "required": [
+          "question"
+        ]
+      }
+    },
+    {
+      "name": "fetch_bar_status",
+      "description": "读吧台状态接口：秤的最新读数、正在冲的是哪一杯、当前豆子和配方。只读。",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  ]
+}

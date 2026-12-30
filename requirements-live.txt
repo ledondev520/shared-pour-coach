@@ -1,0 +1,8 @@
+# Real hardware on a laptop. Replay, tests, benchmark and HUD preview need none of this, and the
+# PineaCAM only needs `pip install bleak`: MaixPy brings its camera, screen and microphone.
+# The tests also pass with bleak 3.1.0, opencv-python-headless 5.1.0.95, Pillow 13.0.0 and sounddevice 0.5.6
+# installed (Python 3.12). Not pinned, because the newest Pillow no longer installs on Python 3.10.
+bleak                   # the scale over Bluetooth
+opencv-python-headless  # USB camera or /dev/video0
+Pillow                  # HUD in a real font instead of the built-in bitmap one
+sounddevice             # microphone on macOS, and on Linux without arecord

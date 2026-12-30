@@ -1,0 +1,92 @@
+{
+  "_note": "模板，不能单独使用。先退出 O5 Harness（它退出时会改写配置），再把 foreground 和 tools 并进完整的 /maixapp/modelbest/current/apps/map_omni_cam2/config.example.json：python3 -m shared_pour_coach serve-tools --merge-config <那份文件> > /root/o5_config.json",
+  "foreground": {
+    "voice": "builtin:zh-female-calm",
+    "protocolVersion": "5",
+    "mode": "omni",
+    "omniMode": "video",
+    "taskPrompt": "你是手冲咖啡的吧台教练，看得到滤杯，听得到冲煮者。对方双手都在忙，只能听：每次只说一句，不超过 20 个字，先说现在该做什么。\n看画面：水柱冲到滤纸，提醒收回中心；液面接近滤纸上沿，提醒停水；粉床冲出坑，提醒绕小圈放细；看不清就说看不清。\n说重量、流速、时间之前先调用 get_scale_live，不报没查过的数字；问配方或这一段注到多少，先调用 get_active_bean_recipe。\n只有对方开口要求时才调用 tare_scale 和 stop_timer；返回里 done 是 false 或有 error 时，如实说没有执行。\n冲完后问一句口感，听到回答就调用 save_taste_feedback。没有问题就保持安静，不要一直说话。"
+  },
+  "tools": {
+    "custom": {
+      "http": [
+        {
+          "name": "get_scale_live",
+          "description": "读电子秤此刻的重量、水流和计时。回答和重量、流速、时间有关的问题前先调用。",
+          "url": "http://127.0.0.1:8765/get_scale_live",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": []
+          },
+          "foreground": true,
+          "background": false
+        },
+        {
+          "name": "tare_scale",
+          "description": "把电子秤去皮归零。只在对方明确要求去皮、归零时调用，注水过程中不要调用。",
+          "url": "http://127.0.0.1:8765/tare_scale",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": []
+          },
+          "foreground": true,
+          "background": false
+        },
+        {
+          "name": "stop_timer",
+          "description": "停止电子秤的计时。只在对方说冲完了、停表时调用。",
+          "url": "http://127.0.0.1:8765/stop_timer",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": []
+          },
+          "foreground": true,
+          "background": false
+        },
+        {
+          "name": "get_active_bean_recipe",
+          "description": "读吧台当前的豆子和冲煮配方：粉量、总水量、水温、每一段几秒开始注到多少克。",
+          "url": "http://127.0.0.1:8765/get_active_bean_recipe",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": []
+          },
+          "foreground": true,
+          "background": false
+        },
+        {
+          "name": "save_taste_feedback",
+          "description": "冲煮者说完这杯的口感后，记下来。",
+          "url": "http://127.0.0.1:8765/save_taste_feedback",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "sour_weak",
+                  "balanced",
+                  "bitter_astringent"
+                ],
+                "description": "sour_weak 偏酸偏淡，balanced 刚好，bitter_astringent 偏苦偏涩"
+              },
+              "words": {
+                "type": "string",
+                "description": "对方的原话"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          },
+          "foreground": true,
+          "background": false
+        }
+      ]
+    }
+  }
+}

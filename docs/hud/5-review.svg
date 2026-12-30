@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
+<rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
+<text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">复盘</text>
+<text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">221 g · 2:17</text>
+<text x="24" y="121.28" font-size="48" fill="#292e25" text-anchor="start">闷蒸</text>
+<rect x="152" y="92" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="224" y="92" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="296" y="92" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="368" y="92" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="440" y="92" width="64" height="24" rx="6" fill="#385b43"/>
+<text x="616" y="121.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">5</text>
+<text x="24" y="187.28" font-size="48" fill="#292e25" text-anchor="start">稳流</text>
+<rect x="152" y="158" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="224" y="158" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="296" y="158" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="368" y="158" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="440" y="158" width="64" height="24" rx="6" fill="#dbddd2"/>
+<text x="616" y="187.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
+<text x="24" y="253.28" font-size="48" fill="#292e25" text-anchor="start">收尾</text>
+<rect x="152" y="224" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="224" y="224" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="296" y="224" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="368" y="224" width="64" height="24" rx="6" fill="#385b43"/>
+<rect x="440" y="224" width="64" height="24" rx="6" fill="#dbddd2"/>
+<text x="616" y="253.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
+<text x="24" y="317.52" font-size="32" fill="#4a5144" text-anchor="start">粉床偏斜 · 挂壁少 · 细粉正常</text>
+<rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
+<text x="320" y="403.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">下杯研磨细半格，</text>
+<text x="320" y="459.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">水流收在中心</text>
+</svg>

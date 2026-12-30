@@ -1,0 +1,266 @@
+import json
+import unittest
+
+import support  # noqa: F401 - sets the import path
+
+from scenarios import BEAN3, THREE, ZH, brew, pours
+from shared_pour_coach.engine.coach import CoachEngine
+from shared_pour_coach.engine.jobs import ReplayJobs
+from shared_pour_coach.hal.camera import render_scene
+from shared_pour_coach.hal.scale import decode, encode_event, encode_weight
+from shared_pour_coach.models import Action, BeanCard, BrewObservation, Phase
+from shared_pour_coach.providers import Answer, ProviderError
+from shared_pour_coach.providers.offline import OfflineProvider
+from shared_pour_coach.session import run_replay
+
+
+class Bench:
+    """Drives one engine by hand, 100 ms at a time."""
+
+    def __init__(self, provider="offline", bean: BeanCard | None = BEAN3) -> None:
+        self.engine = CoachEngine(OfflineProvider() if provider == "offline" else provider, ReplayJobs(), bean=bean)
+        self.now, self.cues, self.timer, self.grams = 0, [], None, 0.0
+        self.scene: dict | None = None
+
+    def run(self, seconds: float, flow: float = 0.0) -> "Bench":
+        for _ in range(round(seconds * 10)):
+            self.now += 100
+            self.grams += flow / 10
+            if self.timer is not None:
+                self.timer += 100
+            self.engine.on_scale(decode(encode_weight(self.timer or 0, round(self.grams * 100), round(flow * 100))), self.now)
+            if self.scene and self.now % 500 == 0:
+                self.engine.on_frame(render_scene(self.scene, self.now), self.now)
+            self.cues += self.engine.tick(self.now)
+        return self
+
+    def say(self, text: str) -> "Bench":
+        self.engine.on_voice(text, self.now)
+        return self
+
+    def touch(self, action: str) -> "Bench":
+        self.engine.on_touch(action, self.now)
+        return self
+
+    def codes(self) -> list[str]:
+        return [c.code for c in self.cues]
+
+    def weigh(self, grams: float = 15.0) -> "Bench":
+        self.run(1)
+        self.grams = grams
+        self.run(2)
+        self.grams = 0.0
+        return self.run(1)
+
+    def start(self) -> "Bench":
+        self.timer = 0
+        return self
+
+
+class PhasesTest(unittest.TestCase):
+    def test_the_five_phases_in_order(self):
+        bench = Bench(bean=None)
+        engine, phases = bench.engine, []
+
+        def note():
+            phases.append(engine.phase.value)
+
+        note()
+        bench.touch("start")  # no bean yet, so the coach looks at one first
+        note()
+        bench.scene = {"kind": "bag", "text": ZH}
+        bench.run(5)
+        self.assertEqual((engine.phase, engine.view(bench.now).bean.name), (Phase.BEAN_SCAN, "古吉 罕贝拉"))  # the card, next to its picture
+        bench.run(2)
+        note()
+        self.assertEqual((engine.bean.name, engine.bean.roast_date, engine.recipe.temp_c), ("古吉 罕贝拉", "2026-12-18", "90°C"))
+        bench.weigh(18).start()
+        self.assertEqual((engine.recipe.dose_g, engine.recipe.water_g), (18, 288))
+        bench.scene = {"kind": "brew", "level": 0.4, "bubbles": 0.9}
+        bench.run(12, 4)
+        note()
+        bench.touch("next")
+        note()
+        bench.scene = {"kind": "bed"}
+        bench.run(8).say("刚刚好，挺甜").run(10)
+        bench.touch("next")
+        note()
+        self.assertEqual(phases, ["IDLE", "BEAN_SCAN", "PREP_DOSE", "BREWING", "POST_BREW_REVIEW", "IDLE"])
+        audit, = engine.completed
+        self.assertEqual((audit["bed"]["flatness"], audit["taste"]["verdict"], audit["dose"]), ("flat", "balanced", {"g": 18.0, "source": "scale"}))
+        for code in ("scan_start", "bean", "dose", "stage", "review", "ask_taste", "result"):
+            self.assertIn(code, bench.codes())
+
+    def test_pouring_always_wins(self):
+        for prepare in (lambda b: None, lambda b: b.touch("scan"), lambda b: b.touch("start")):
+            bench = Bench().run(1)
+            prepare(bench)
+            bench.run(1).start().run(3, 4)
+            self.assertEqual(bench.engine.phase, Phase.BREWING)
+        event = Bench().run(1)
+        event.engine.on_scale(decode(encode_event(1, 0)), event.now)
+        self.assertEqual(event.engine.phase, Phase.BREWING)
+
+    def test_cancel(self):
+        for steps, kept in ((lambda b: b.touch("scan"), 0), (lambda b: b.touch("start"), 0), (lambda b: b.start().run(5, 4), 0), (lambda b: b.start().run(25, 4), 1),
+                            (lambda b: b.start().run(25, 4).touch("next"), 1)):
+            bench = Bench().run(1)
+            steps(bench)
+            bench.touch("cancel").run(1, 1)
+            self.assertEqual((bench.engine.phase, len(bench.engine.completed)), (Phase.IDLE, kept))  # a poured cup leaves its record
+            self.assertEqual(bench.codes()[-1], "cancelled")
+        self.assertEqual(Bench().touch("cancel").run(1).codes(), [])
+
+    def test_a_timer_that_is_still_running_does_not_start_another_cup(self):
+        bench = Bench().run(1).start().run(25, 4).touch("next").touch("next").run(5)
+        self.assertEqual(bench.engine.phase, Phase.IDLE)
+        bench.timer, bench.grams = None, 0.0
+        bench.run(1).start().run(1, 4)
+        self.assertEqual(bench.engine.phase, Phase.BREWING)
+
+    def test_a_timer_test_keeps_the_dose(self):
+        bench = Bench().weigh(16).start().run(3)
+        bench.engine.on_scale(decode(encode_event(0, 3000)), bench.now)
+        bench.timer = None
+        bench.run(4)
+        self.assertEqual((bench.engine.phase, bench.engine.dose.dose_g, bench.engine.completed), (Phase.PREP_DOSE, 16, []))
+        self.assertIn("aborted", bench.codes())
+
+    def test_the_review_ends_by_itself(self):
+        bench = Bench(provider=None).run(1).start().run(30, 4)
+        bench.touch("next").run(181)
+        self.assertEqual((bench.engine.phase, len(bench.engine.completed)), (Phase.IDLE, 1))
+
+    def test_without_any_scale_the_brewer_starts_by_hand(self):
+        engine = CoachEngine(None, ReplayJobs(), bean=BEAN3)
+        engine.on_touch("start", 0)
+        engine.on_touch("start", 100)
+        self.assertEqual(engine.phase, Phase.BREWING)
+        texts = [c.text for t in range(200, 80_000, 100) for c in engine.tick(t)]
+        self.assertEqual([t for t in texts if "注到" in t], ["闷蒸，注到 38 克", "第 2 段，注到 139 克", "第 3 段，注到 240 克"])
+
+    def test_bean_from_the_bar(self):
+        bench, other = Bench().run(1), BeanCard("别的豆", process="日晒")
+        self.assertTrue(bench.engine.use_bean(other))
+        self.assertEqual(bench.engine.recipe.temp_c, "90°C")
+        bench.touch("start")
+        self.assertFalse(bench.engine.use_bean(BEAN3))  # not while a cup is being prepared
+
+
+class ScanTest(unittest.TestCase):
+    def test_label_nobody_can_read(self):
+        bench = Bench(bean=None).touch("scan")
+        bench.scene = {"kind": "bag", "text": ZH, "blur": 1}
+        bench.run(25)
+        self.assertEqual((bench.engine.phase, bench.engine.bean, bench.engine.recipe), (Phase.PREP_DOSE, None, THREE))
+        self.assertIn("scan_failed", bench.codes())
+
+    def test_a_known_bean_keeps_its_tuned_recipe(self):
+        tuned = BeanCard("罕贝拉", process="日晒", bean_id=7, freshness="黄金赏味峰", recipe=THREE)
+        bench = Bench(bean=tuned).touch("scan")
+        self.assertIsNone(bench.engine.view(0).bean)  # nothing read yet, so no name next to the picture
+        bench.scene = {"kind": "bag", "text": ZH}
+        bench.run(5)
+        self.assertEqual((bench.engine.bean.name, bench.engine.bean.bean_id, bench.engine.recipe), ("古吉 罕贝拉", 7, THREE))
+
+
+class Scripted(OfflineProvider):
+    """Offline rules, except for what a test replaces."""
+
+    def __init__(self, **roles) -> None:
+        for name, reply in roles.items():
+            setattr(self, name, reply)
+
+
+def fail(*_, **__):
+    raise ProviderError("模拟断网")
+
+
+class ModelsDecideTest(unittest.TestCase):
+    def test_a_high_slurry_holds_the_next_pour_back(self):
+        high = Scripted(observe=lambda frame, facts: BrewObservation(slurry="high", confidence=0.9))
+        waits = {}
+        for name, provider in (("high", high), ("ok", Scripted(observe=lambda frame, facts: BrewObservation(confidence=0.9)))):
+            bench = Bench(provider)
+            bench.scene = {"kind": "brew"}
+            bench.start().run(9, 4.2).run(36)
+            waits[name] = next(c.t_ms for c in bench.cues if c.text.startswith("第 2 段")) / 1000
+            self.assertEqual("hold" in bench.codes(), name == "high")
+        self.assertAlmostEqual(waits["ok"], 28, delta=0.3)
+        self.assertAlmostEqual(waits["high"] - waits["ok"], 12, delta=1)  # and never longer than that
+
+    def test_an_outage_leaves_the_scale(self):
+        bench = Bench(Scripted(observe=fail, review_bed=fail, answer=fail, route=fail))
+        bench.scene = {"kind": "brew"}
+        bench.start().run(9, 4.2).say("到哪了？").run(23).run(24, 4.2).run(20)
+        self.assertEqual(bench.codes().count("view_lost"), 1)
+        self.assertEqual([c.text for c in bench.cues if c.code == "stage"], ["闷蒸，注到 38 克", "第 2 段，注到 139 克", "第 3 段，注到 240 克"])
+        self.assertIn("没听清，再说一次", [c.text for c in bench.cues])
+        bench.touch("next").run(40)
+        self.assertIn("bed_unclear", bench.codes())
+        self.assertIn("result", bench.codes())
+        errors = [call for call in bench.engine.audit()["model_calls"] if call["error"]]
+        self.assertTrue(errors and all(not call["used"] for call in errors))
+
+    def test_an_answer_for_an_earlier_phase_is_ignored(self):
+        bench = Bench()
+        bench.scene = {"kind": "brew", "stream": 6, "level": 0.5}
+        bench.start().run(25, 4)
+        while not bench.engine.jobs._open:  # until a picture is on its way, and then the brewer ends the cup
+            bench.run(0.1, 4)
+        bench.scene = {"kind": "bed"}
+        bench.touch("next").run(12)
+        late = [c for c in bench.engine.audit()["model_calls"] if c["role"] == "vision" and not c["used"]]
+        self.assertEqual(len(late), 1)
+        self.assertNotIn("wall_pour", bench.codes()[-3:])
+
+    def test_a_misheard_word_does_not_end_the_brew(self):
+        bench = Bench(Scripted(route=lambda text, facts: Action("next"))).start().run(12, 4).say("什么？").run(3)
+        self.assertEqual((bench.engine.phase, bench.cues[-1].text), (Phase.BREWING, "水还没注完，接着来"))
+
+    def test_voice_changes_the_recipe_within_bounds(self):
+        bench = Bench().run(1).say("总水量改成二百六十克").run(2).say("水量改成 900 克").run(2)
+        self.assertEqual(bench.engine.recipe.water_g, 260)
+        self.assertEqual([c.text for c in bench.cues], ["好，总水量 260 克", "水量要在 60 到 800 之间"])
+
+    def test_a_spoken_command_from_the_omni_model(self):
+        reply = Scripted(answer=lambda q, frame, facts, audio=None: Answer("", "加到二百六", Action("set_water", 260.0)))
+        bench = Bench(reply).run(1)
+        bench.engine.on_voice("", bench.now, iter([b"\0\0"]))
+        self.assertEqual(bench.run(3).engine.recipe.water_g, 260)
+
+    def test_the_timer_coach_has_no_ears_and_no_eyes(self):
+        bench = Bench(provider=None)
+        bench.scene = {"kind": "brew"}
+        bench.say("总水量改成二百克").start().run(10, 4)
+        self.assertEqual((bench.engine.recipe.water_g, bench.engine.audit()["model_calls"] if bench.engine.end else []), (240, []))
+
+
+class ReplayTest(unittest.TestCase):
+    def test_same_recording_same_audit(self):
+        records, _ = brew(THREE, pours(THREE, p2={"flow": 10}), bed={"tilt": 1.0}, say=((158, "有点酸，水感比较重"),))
+        first, second = (json.dumps(run_replay(records, OfflineProvider(), bean=BEAN3).completed, ensure_ascii=False) for _ in range(2))
+        self.assertEqual(first, second)
+        audit, = json.loads(first)
+        self.assertEqual((audit["schema"], audit["provider"], audit["taste"]["verdict"]), ("shared-pour-coach/audit@1", "offline", "sour_weak"))
+        fast = next(c for c in audit["cues"] if c["code"] == "flow_fast")
+        self.assertGreater(fast["evidence"]["flow_gps"], 8)  # every correction says what it rests on
+        self.assertNotIn("data", json.dumps(audit["model_calls"]))
+        self.assertLess(len(first), 60_000)
+
+    def test_corrupted_packets_change_nothing(self):
+        records, _ = brew(THREE)
+        noisy = sorted(records + [{"t": t, "scale": "ff" * 20} for t in range(0, 100_000, 700)], key=lambda r: r["t"])
+        self.assertEqual(run_replay(noisy, None).completed, run_replay(records, None).completed)
+
+    def test_nothing_at_all(self):
+        self.assertEqual(run_replay([], OfflineProvider()).completed, [])
+
+    def test_the_time_is_the_scales(self):
+        audit = run_replay(brew(THREE)[0], None, bean=BEAN3).completed[0]
+        self.assertEqual(audit["brew"]["reason"], "stop")
+        self.assertAlmostEqual(audit["brew"]["timer_ms"], 150_000, delta=100)
+
+
+if __name__ == "__main__":
+    unittest.main()

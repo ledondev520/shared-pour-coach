@@ -1,0 +1,11 @@
+# MaixPy 应用包：目录名、id 和安装位置 /maixapp/apps/shared_pour_coach/ 三者一致。安装步骤见 README 的“上板”一节。
+id: shared_pour_coach
+name: Shared Pour Coach
+name[zh]: 分杯教练
+version: 0.1.0
+icon: icon.png
+author: shared-pour
+desc: Hands-free pour-over coach with MiniCPM
+desc[zh]: AI 陪同手冲教练，看注水、看粉床，只在需要时说一句
+exclude:
+  - runs
