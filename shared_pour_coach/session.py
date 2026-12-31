@@ -151,7 +151,7 @@ def run_live(provider: Provider | None, *, stop: Callable[[], bool], scale: Scal
             if screen:
                 view = engine.view(now)
                 screen.show(layout(replace(view, banner="在听，请说", level="info") if mic and mic.active else view))
-            for name, device in (("秤", scale), ("摄像头", pump), ("麦克风", mic)):
+            for name, device in (("秤", scale), ("吧台", bar if bar is not scale else None), ("摄像头", pump), ("麦克风", mic)):
                 if device and device.error != problems.get(name, ""):
                     problems[name] = device.error
                     log(f"[{name}] {device.error or '恢复正常'}")

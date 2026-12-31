@@ -18,9 +18,9 @@ import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .net import NoRedirect, opener
+from .net import BAR_URL, NoRedirect, bar_url, opener
 
-BASE_URL = "https://withkeya.com/coffee"
+BASE_URL = BAR_URL
 SWITCH = "SHARED_POUR_SYNC_WRITE"
 OUTBOX = Path("runs/outbox.jsonl")
 VERDICTS = ("sour_weak", "balanced", "bitter_astringent")
@@ -79,8 +79,7 @@ def keep(write: Write, state: str, outbox: Path = OUTBOX) -> None:
 
 
 def _post(write: Write) -> str:
-    base = os.environ.get("SHARED_POUR_URL", BASE_URL).rstrip("/")
-    request = urllib.request.Request(base + write.path, json.dumps(write.body).encode(), {"Content-Type": "application/json", "X-Notebook": "1"})
+    request = urllib.request.Request(bar_url(write.path), json.dumps(write.body).encode(), {"Content-Type": "application/json", "X-Notebook": "1"})
     try:
         with opener(NoRedirect).open(request, timeout=10):
             return "sent"
