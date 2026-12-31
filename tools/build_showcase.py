@@ -13,6 +13,7 @@ import json
 import re
 import sys
 import zlib
+from collections import Counter
 from html import escape
 from pathlib import Path
 
@@ -57,6 +58,9 @@ RULES = {
 }
 WORDS = {"pour": {"center": "水流在中心", "ring": "水流绕圈", "wall": "水流冲到滤纸", "none": "没有注水"},
          "slurry": {"low": "液面低", "ok": "液面正常", "high": "液面高"}}
+REASONS = {"scan": "扫豆袋", "motion": "画面变了", "cadence": "隔太久没看", "boundary": "快到下一段",
+           "confirm": "再确认一次", "anomaly": "秤的读数反常", "voice": "语音指令", "question": "冲煮提问",
+           "review": "冲完看粉床", "taste": "整理口感"}
 MISTAKES = {"flow_fast": "流速过快", "overpour": "注多了", "late": "注晚了", "scale_lost": "秤断开", "wall_pour": "水流冲到滤纸", "slurry_high": "液面太高",
             "channeling": "粉床冲出坑", "bloom_dry": "有干粉", "bloom_weak": "鼓泡弱"}
 LEVELS = {"high": 442, "ok": 468, "low": 494}  # y of the three slurry levels in the chart
@@ -73,6 +77,11 @@ def table(head: tuple, body: list, kind: str, caption: str = "") -> str:
 
 def looked(result: dict) -> str:
     return "，".join(WORDS[key][result[key]] for key in WORDS)
+
+
+def reason_html(reason: str) -> str:
+    label = REASONS.get(reason, reason)
+    return f"{escape(label)}（<code>{escape(reason)}</code>）" if label != reason else f"<code>{escape(reason)}</code>"
 
 
 class Cup:
@@ -136,8 +145,12 @@ class Cup:
             if "weight_g" in cue.evidence:
                 facts.append(("秤", f"{cue.evidence['weight_g']:.0f} 克，每秒 {max(0.0, cue.evidence['flow_gps']):.1f} 克"))
             if call:
-                facts += self.answered(call) + [("真机上由", f"<code>{MODELS[call['role']]}</code> 判断，这里由规则代答")]
-            image = self.picture(call["t_ms"]) if call and call["role"] in ("vision", "omni", "bed") else ""
+                facts += self.answered(call) + [
+                    ("触发原因", reason_html(call["reason"])),
+                    ("模拟延迟", f"{call['latency_ms']} ms（离线模拟值）"),
+                    ("真机上由", f"<code>{MODELS[call['role']]}</code> 判断，这里由规则代答"),
+                ]
+            image = self.picture(call["t_ms"]) if call and call["role"] in ("ocr", "vision", "omni", "bed") else ""
             listed = "".join(f"<dt>{name}</dt><dd>{text if '<code>' in text else escape(text)}</dd>" for name, text in facts)
             out.append(f'<div data-moment="{i}"{"" if i == opened else " hidden"}>{image}<p>{RULES[cue.code][1]}</p>' + (f"<dl>{listed}</dl>" if facts else "") + "</div>")
         return "\n".join(out)
@@ -213,12 +226,59 @@ class Cup:
                 out.append(f'<circle class="hit" cx="{x(s):.1f}" cy="36" r="12" data-show="{i}"/>')
         return "\n".join(out + ["</svg>"])
 
+    def call_when(self, call: dict) -> str:
+        s = self.brew_s(call["t_ms"])
+        if s is not None:
+            return clock(s)
+        phase = "扫豆袋" if call["t_ms"] < self.start_ms else "复盘"
+        return f"{phase} {call['t_ms'] / 1000:.1f}s"
+
+    def call_summary(self, call: dict) -> str:
+        role, result = call["role"], call["result"]
+        if role == "ocr":
+            return f"{result['name']}，{result['process']}" if result.get("name") else "什么都没认出来"
+        if role == "vision":
+            return looked(result)
+        if role == "bed":
+            return bed_line(BedReport(**result))
+        if role == "omni":
+            return f"“{result['said']}” → {result['text']}"
+        said = result.get("raw") or self.said.get(call["t_ms"], "")
+        if result.get("name") == "set_water":
+            return f"“{said}” → 改水量 {result['value']:.0f} 克"
+        if result.get("name"):
+            return f"“{said}” → {result['name']}"
+        if result.get("verdict"):
+            return f"“{said}” → {result['verdict']}"
+        return f"“{said}”"
+
     def numbers(self) -> str:
-        reasons = {"motion": "画面变了", "cadence": "隔太久没看", "boundary": "快到下一段", "confirm": "再确认一次", "anomaly": "秤的读数反常"}
+        gate, suppressed, all_calls = self.audit["vision_gate"], self.audit.get("suppressed", {}), self.audit["model_calls"]
+        sent_vision, rejected_total = sum(gate["calls"].values()), sum(gate["rejected"].values())
+        rejected_parts = "，".join(f"<code>{escape(k)}: {v}</code>" for k, v in gate["rejected"].items())
+        suppressed_parts = "，".join(f"<code>{escape(k)}: {v}</code>" for k, v in suppressed.items()) or "无"
+        role_counts = Counter(c["role"] for c in all_calls)
+        role_parts = "，".join(f"<code>{escape(r)}: {role_counts[r]}</code>" for r in ("vision", "router", "ocr", "omni", "bed") if role_counts[r])
+        telemetry = (
+            '<dl class="telemetry">'
+            f'<dt>相机画面</dt><dd>共 {gate["frames"]} 帧，视觉闸门送出 {sent_vision} 帧，拦截 {rejected_total} 帧（{rejected_parts}）</dd>'
+            f'<dt>抑制提示</dt><dd>共 {sum(suppressed.values())} 次（{suppressed_parts}）</dd>'
+            f'<dt>模型调用</dt><dd>共 {len(all_calls)} 次（{role_parts}；表中延迟均为离线模拟值）</dd>'
+            '</dl>'
+        )
         trace = [(clock(s), f"{g:.1f}", f"{f:.1f}") for s, g, f in self.points()]
-        looks = [(clock(s), reasons[why], looked(seen), f"{seen['confidence']:.2f}") for s, why, seen in self.looks()]
-        return ('<div class="numbers"><div tabindex="0">' + table(("时间", "注水量，克", "流速，克/秒"), trace, "", "秤，每秒一行")
-                + '</div><div tabindex="0">' + table(("时间", "为什么看", "看到", "置信度"), looks, "", "送给视觉模型的每一张画面") + "</div></div>")
+        calls = [(
+            escape(self.call_when(c)),
+            f"<code>{escape(c['role'])}</code>",
+            reason_html(c["reason"]),
+            escape(self.call_summary(c)),
+            f"{c['result']['confidence']:.2f}" if "confidence" in c["result"] else "—",
+            f"{c['latency_ms']} ms",
+        ) for c in all_calls]
+        return (telemetry
+                + '<div class="numbers"><div tabindex="0">' + table(("时间", "注水量，克", "流速，克/秒"), trace, "", "秤，每秒一行")
+                + '</div><div tabindex="0">' + table(("时间/阶段", "角色", "触发原因", "输出摘要", "置信度", "模拟延迟"), calls, "calls",
+                                                    f"全部 {len(calls)} 次模型调用（延迟均为离线模拟值）") + "</div></div>")
 
     def story(self) -> str:
         cue = self.moments[self.number(OPEN_AT)][0]

@@ -77,6 +77,36 @@ class ShowcaseTest(unittest.TestCase):
         for role in ("ocr", "vision", "bed", "omni", "router", "tts"):
             self.assertIn(MODELS[role], self.text)
 
+    def test_cue_evidence_includes_ocr_frames_reasons_and_simulated_latencies(self):
+        cup = build_showcase.Cup()
+        why_section = re.search(r'<div class="why"[^>]*>(.*?)</div>\s*<div class="list">', self.text, re.S)[1]
+        panels = {m[1]: m[2] for m in re.finditer(r'<div data-moment="(\d+)"[^>]*>(.*?)</div>', why_section, re.S)}
+
+        for code, t_ms in (("scan_retry", 2000), ("bean", 5000)):
+            panel = panels[str(cup.number(code))]
+            self.assertIn(build_showcase._unpacked(cup.picture(t_ms)), build_showcase._unpacked(panel))
+            self.assertIn("<code>scan</code>", panel)
+            self.assertIn("1050 ms（离线模拟值）", panel)
+
+        for code, reason in (("wall_pour", "confirm"), ("hold", "boundary"), ("drained", "confirm")):
+            panel = panels[str(cup.number(code))]
+            self.assertIn(f"<code>{reason}</code>", panel)
+            self.assertIn("950 ms（离线模拟值）", panel)
+
+    def test_audit_tables_include_all_model_calls_and_telemetry_summary(self):
+        telemetry = re.search(r'<dl class="telemetry">(.*?)</dl>', self.text, re.S)[1]
+        for expected in ("共 275 帧", "送出 36 帧", "拦截 239 帧", "busy: 36", "unchanged: 203", "drain:limit: 1", "wall_pour:cooldown: 1", "共 45 次"):
+            self.assertIn(expected, telemetry)
+
+        calls_body = re.search(r'<table class="calls">.*?<tbody>(.*?)</tbody></table>', self.text, re.S)[1]
+        rows = re.findall(r"<tr>(.*?)</tr>", calls_body, re.S)
+        self.assertEqual(len(rows), 45)
+        roles = Counter(re.search(r"<td><code>(\w+)</code></td>", row)[1] for row in rows)
+        self.assertEqual(roles, {"vision": 36, "router": 4, "ocr": 3, "omni": 1, "bed": 1})
+        latencies = [int(re.search(r"<td>(\d+) ms</td></tr>", row + "</tr>")[1]) for row in rows]
+        self.assertEqual(min(latencies), 950)
+        self.assertEqual(max(latencies), 1500)
+
     def test_pictures_are_compared_by_their_pixels(self):
         def page(raster: Raster, level: int) -> str:
             png = raster.png()
