@@ -17,9 +17,9 @@ from scenarios import BEAN3, TEN, THREE, ZH
 from shared_pour_coach import net
 from shared_pour_coach.hal import display
 from shared_pour_coach.hal.camera import render_scene
-from shared_pour_coach.hal.display import (HEIGHT, WIDTH, FileDisplay, FramebufferDisplay, HudView, Label, layout, open_display, render, to_html, to_raster,
+from shared_pour_coach.hal.display import (Box, HEIGHT, WIDTH, FileDisplay, FramebufferDisplay, HudView, Label, layout, open_display, render, to_html, to_raster,
                                            to_svg)
-from shared_pour_coach.hal.pixels import Raster, read_ppm, text_width
+from shared_pour_coach.hal.pixels import Raster, read_ppm, rgb, text_width
 from shared_pour_coach.models import BeanCard, BedReport, Phase
 
 LONG = BeanCard("一支名字特别特别长的埃塞俄比亚古吉罕贝拉日晒原生种竞标批次 <b>&", "埃塞俄比亚 古吉 罕贝拉 某某处理站", "厌氧日晒低温慢干", "2026-12-18",
@@ -45,24 +45,90 @@ VIEWS = {
 }
 
 
+def _contrast_ratio(first: str, second: str) -> float:
+    def luminance(color: str) -> float:
+        channels = []
+        for c in rgb(color):
+            s = c / 255.0
+            channels.append(s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+    hi, lo = sorted((luminance(first), luminance(second)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _is_background_box(op: Box) -> bool:
+    if op.x == 0 and op.y == 0 and op.w == WIDTH and op.h == HEIGHT and op.color == display.PAPER:
+        return True
+    if op.x == 0 and op.y == display.BANNER_Y and op.w == WIDTH and op.h == HEIGHT - display.BANNER_Y:
+        return True
+    return op.color == display.CARD
+
+
 class LayoutTest(unittest.TestCase):
     def test_every_screen_fits_and_nothing_overlaps(self):
         self.assertEqual({v.phase for v in VIEWS.values()}, set(Phase))
         for name, view in VIEWS.items():
-            boxes = []
+            texts, fg_boxes = [], []
             for op in layout(view):
                 if isinstance(op, Label):
                     left = display._left(op, text_width(op.text, op.size))
-                    boxes.append((left, op.y, left + text_width(op.text, op.size), op.y + op.size, op.text))
+                    box = (left, op.y, left + text_width(op.text, op.size), op.y + op.size, op.text)
+                    texts.append(box)
                     self.assertGreaterEqual(op.size, 24, (name, op.text))  # readable from arm's length
                 else:
-                    boxes.append((op.x, op.y, op.x + op.w, op.y + op.h, None))
-                x0, y0, x1, y1, _ = boxes[-1]
-                self.assertTrue(0 <= x0 <= x1 <= WIDTH and 0 <= y0 <= y1 <= HEIGHT, (name, boxes[-1]))
-            texts = [b for b in boxes if b[4]]
+                    box = (op.x, op.y, op.x + op.w, op.y + op.h, None)
+                    if isinstance(op, Box) and not _is_background_box(op):
+                        fg_boxes.append((box, op))
+                x0, y0, x1, y1, _ = box
+                self.assertTrue(0 <= x0 <= x1 <= WIDTH and 0 <= y0 <= y1 <= HEIGHT, (name, box))
             for i, a in enumerate(texts):
                 for b in texts[i + 1:]:
                     self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (name, a, b))
+            for text_box in texts:
+                for fg_box, op in fg_boxes:
+                    self.assertFalse(text_box[0] < fg_box[2] and fg_box[0] < text_box[2] and text_box[1] < fg_box[3] and fg_box[1] < text_box[3],
+                                     (name, text_box, op))
+
+    def test_fast_flow_needle_clears_two_digit_readout(self):
+        cases = [("fast", VIEWS["fast"], "19.6"), ("extreme", replace(VIEWS["fast"], flow_gps=99.9), "99.9")]
+        for name, view, expected_text in cases:
+            ops = layout(view)
+            needle = next(op for op in ops if isinstance(op, Box) and op.y == 272 and op.h == 48)
+            readout = next(op for op in ops if isinstance(op, Label) and op.text == expected_text)
+            readout_left = display._left(readout, text_width(readout.text, readout.size))
+            clearance = readout_left - (needle.x + needle.w)
+            self.assertGreaterEqual(clearance, 16, (name, needle, readout, clearance))
+
+    def test_stage_ticks_stay_distinct_on_filled_and_unfilled_segments(self):
+        ops = layout(VIEWS["pour"])
+        filled_ticks = [op for op in ops if isinstance(op, Box) and op.w == 4 and op.y == 212 and op.h == 24 and op.color == display.PAPER]
+        all_ticks = [op for op in ops if isinstance(op, Box) and op.w == 4 and op.y == 204 and op.h == 40 and op.color == display.OLIVE]
+        self.assertEqual(len(all_ticks), 2)
+        self.assertEqual(len(filled_ticks), 1)
+
+    def test_non_text_ui_indicators_meet_wcag_1_4_11(self):
+        pairs = [
+            ("flow target band on track", display.SAGE, display.LINE),
+            ("flow target band on paper", display.SAGE, display.PAPER),
+            ("track border on paper", display.MUTED, display.PAPER),
+            ("track border on track", display.MUTED, display.LINE),
+            ("filled stage tick on green bar", display.PAPER, display.GREEN),
+            ("unfilled stage tick on track", display.OLIVE, display.LINE),
+            ("stage tick caps on paper", display.OLIVE, display.PAPER),
+            ("amber bar on track", display.AMBER, display.LINE),
+            ("amber bar on paper", display.AMBER, display.PAPER),
+            ("green bar on track", display.GREEN, display.LINE),
+            ("green bar on paper", display.GREEN, display.PAPER),
+            ("red needle on track", display.RED, display.LINE),
+            ("red needle on paper", display.RED, display.PAPER),
+        ]
+        for label, fg, bg in pairs:
+            ratio = _contrast_ratio(fg, bg)
+            self.assertGreaterEqual(ratio, 3.0, f"{label}: {fg} on {bg} = {ratio:.2f}:1")
+        for level, (fill, ink) in display.BANNER.items():
+            ratio = _contrast_ratio(ink, fill)
+            self.assertGreaterEqual(ratio, 4.5, f"banner {level}: {ink} on {fill} = {ratio:.2f}:1")
 
     def test_banner_carries_the_message(self):
         for name in ("pour", "fast", "review", "hold"):

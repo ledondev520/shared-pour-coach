@@ -17,10 +17,10 @@ from ..models import BeanCard, BedReport, FramePacket, Phase, Recipe
 from .pixels import Raster, read_ppm, rgb, text_width
 
 WIDTH, HEIGHT = 640, 480
-PAPER, CARD, LINE, SAGE = "#f3f1e9", "#fffef9", "#dbddd2", "#c9d6c4"
+PAPER, CARD, LINE, SAGE = "#f3f1e9", "#fffef9", "#dbddd2", "#5c7a58"
 INK, OLIVE, MUTED = "#292e25", "#4a5144", "#62665a"
-GREEN, AMBER, RED, WHITE = "#385b43", "#c27d38", "#a1462e", "#fffef9"
-BANNER = {"info": (GREEN, WHITE), "warn": (AMBER, "#201a10"), "stop": (RED, WHITE)}
+GREEN, AMBER, RED, WHITE = "#385b43", "#9e5c16", "#a1462e", "#fffef9"
+BANNER = {"info": (GREEN, WHITE), "warn": (AMBER, WHITE), "stop": (RED, WHITE)}
 BANNER_Y = 348
 FLOW_BAND = (3.0, 6.0)  # g/s that keeps the bed undisturbed
 FLOW_MAX = 10.0
@@ -171,7 +171,7 @@ def _prep_dose(view: HudView) -> list[Op]:
     weight = view.dose_g if locked else max(view.weight_g or 0.0, 0.0)
     ops = _header("称粉", view.status) + [
         Label(304, 68, f"{weight:.1f}", 128, GREEN if locked else INK, "end", True), Label(320, 136, "g", 48, MUTED),
-        Box(24, 216, 592, 24, LINE, 12),
+        Box(24, 216, 592, 24, MUTED, 12), Box(25, 217, 590, 22, LINE, 11),
         Box(24, 216, max(24, round(592 * (1.0 if locked else view.lock))), 24, GREEN if locked else AMBER, 12)]
     if recipe:
         ops += [Label(616, 88, f"{recipe.water_g:g} g 水", 48, INK, "end"),
@@ -196,13 +196,20 @@ def _brewing(view: HudView) -> list[Op]:
     if note:
         ops.append(Label(616, 88, note, 32, OLIVE, "end"))
     done = min(1.0, weight / recipe.water_g)
-    ops += [Box(24, 212, 592, 24, LINE, 12), Box(24, 212, max(24, round(592 * done)), 24, GREEN, 12)]
-    ops += [Box(22 + round(592 * s.target_g / recipe.water_g), 204, 4, 40, OLIVE) for s in stages[:-1]]
+    fill_w = max(24, round(592 * done))
+    ops += [Box(24, 212, 592, 24, MUTED, 12), Box(25, 213, 590, 22, LINE, 11), Box(24, 212, fill_w, 24, GREEN, 12)]
+    for s in stages[:-1]:
+        tick_x = 22 + round(592 * s.target_g / recipe.water_g)
+        ops.append(Box(tick_x, 204, 4, 40, OLIVE))
+        if tick_x + 2 <= 24 + fill_w:
+            ops.append(Box(tick_x, 212, 4, 24, PAPER))
     flow = min(max(view.flow_gps, 0.0), FLOW_MAX)
-    low, high = (120 + round(340 * v / FLOW_MAX) for v in FLOW_BAND)
+    track_x, track_w = 120, 290
+    low, high = (track_x + round(track_w * v / FLOW_MAX) for v in FLOW_BAND)
     fast = view.flow_gps > 8
-    ops += [Label(24, 280, "水流", 32, OLIVE), Box(120, 286, 340, 20, LINE, 10), Box(low, 286, high - low, 20, SAGE),
-            Box(116 + round(340 * flow / FLOW_MAX), 272, 8, 48, RED if fast else GREEN, 4),
+    ops += [Label(24, 280, "水流", 32, OLIVE), Box(track_x, 286, track_w, 20, MUTED, 10), Box(track_x + 1, 287, track_w - 2, 18, LINE, 9),
+            Box(low, 287, high - low, 18, SAGE),
+            Box(track_x - 4 + round(track_w * flow / FLOW_MAX), 272, 8, 48, RED if fast else GREEN, 4),
             Label(550, 272, f"{max(view.flow_gps, 0.0):.1f}", 48, RED if fast else INK, "end", True), Label(562, 292, "g/s", 24, MUTED)]
     return ops
 
@@ -221,7 +228,11 @@ def _review(view: HudView) -> list[Op]:
         y = 80 + row * 66
         ops.append(Label(24, y, name, 48, INK))
         color = {1: RED, 2: AMBER}.get(score, GREEN)
-        ops += [Box(152 + i * 72, y + 12, 64, 24, color if i < score else LINE, 6) for i in range(5)]
+        for i in range(5):
+            if i < score:
+                ops.append(Box(152 + i * 72, y + 12, 64, 24, color, 6))
+            else:
+                ops += [Box(152 + i * 72, y + 12, 64, 24, MUTED, 6), Box(153 + i * 72, y + 13, 62, 22, LINE, 5)]
         ops.append(Label(616, y, str(score) if score else "–", 48, INK, "end", True))
     if view.bed and bed_line(view.bed):
         ops.append(Label(24, 290, *fit(bed_line(view.bed), 592, (32, 24)), OLIVE))
