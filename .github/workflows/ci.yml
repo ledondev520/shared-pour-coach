@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  test-matrix:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -22,6 +22,15 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run full offline verification, redlines, replay, and showcase check
         run: python3 tools/check_demo.py
+
+  test:
+    needs: test-matrix
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Python 3.10 & 3.12 matrix gate passed
+        run: echo "All Python matrix versions passed."
 
   auto-merge:
     needs: test

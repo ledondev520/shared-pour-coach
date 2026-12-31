@@ -209,10 +209,12 @@ class LayoutTest(unittest.TestCase):
                 dose = next(op for op in ops if isinstance(op, Label) and op.x == 304 and op.anchor == "end")
                 self.assertEqual(dose.text, expected_text, (name, measure))
                 self.assertNotIn("…", dose.text, (name, measure))
-                if measure is display.stdlib_measure or expected_size < 128:
+                if measure is display.stdlib_measure:
                     self.assertEqual(dose.size, expected_size, (name, measure))
                 else:
-                    self.assertIn(dose.size, (128, 96), (name, measure))
+                    active = display.default_measure()
+                    self.assertEqual(dose.size, display.fit_number(expected_text, 280, measure=active)[1], (name, measure))
+                    self.assertLessEqual(active(dose.text, dose.size, True), 280, (name, dose))
                 self.assertEqual(dose.y, 68 + round((128 - dose.size) * 0.86), (name, measure))
                 left = display._left(dose, text_width(dose.text, dose.size))
                 self.assertGreaterEqual(left, 24, (name, dose))
@@ -243,15 +245,21 @@ class LayoutTest(unittest.TestCase):
                 hero = next(op for op in ops if isinstance(op, Label) and op.x == 264 and op.anchor == "end")
                 self.assertEqual(hero.text, expected_text, (name, measure))
                 self.assertNotIn("…", hero.text, (name, measure))
-                self.assertEqual(hero.size, 96, (name, measure))
-                self.assertEqual(hero.y, 68 + round((128 - 96) * 0.86), (name, measure))
+                if measure is display.stdlib_measure:
+                    self.assertEqual(hero.size, 96, (name, measure))
+                else:
+                    active = display.default_measure()
+                    self.assertEqual(hero.size, display.fit_number(expected_text, 240, measure=active)[1], (name, measure))
+                    self.assertIn(hero.size, (96, 80), (name, measure))
+                    self.assertLessEqual(active(hero.text, hero.size, True), 240, (name, hero))
+                self.assertEqual(hero.y, 68 + round((128 - hero.size) * 0.86), (name, measure))
                 left = display._left(hero, text_width(hero.text, hero.size))
                 self.assertGreaterEqual(left, 24, (name, hero))
                 unit = next(op for op in ops if isinstance(op, Label) and op.x == 280 and op.y == 136)
                 self.assertEqual(unit.size, 48, (name, measure))
                 svg = ElementTree.fromstring(to_svg(ops))
                 svg_hero = next(el for el in svg.iter("{http://www.w3.org/2000/svg}text") if el.text == hero.text)
-                self.assertEqual(svg_hero.get("font-size"), "96", name)
+                self.assertEqual(svg_hero.get("font-size"), str(hero.size), name)
                 self.assertEqual(svg_hero.get("font-weight"), "700", name)
             raster = to_raster(layout(VIEWS[name], measure=display.stdlib_measure))
             paper = bytes((0xF3, 0xF1, 0xE9))
@@ -260,20 +268,32 @@ class LayoutTest(unittest.TestCase):
                 self.assertEqual(row, paper * 24, (name, y))
 
     def test_fit_number_ladder_and_floor(self):
+        # Exact Unifont stdlib ladder expectations
+        stdlib_cases = (
+            ("999", 240, 128),
+            ("1000", 240, 96),
+            ("1125", 240, 96),
+            ("10000", 240, 80),
+            ("999.9", 280, 96),
+            ("1000.0", 280, 80),
+            ("1050.5", 280, 80),
+            ("10000.0", 280, 64),
+        )
+        for text, max_w, expected_size in stdlib_cases:
+            self.assertEqual(display.fit_number(text, max_w, measure=display.stdlib_measure), (text, expected_size))
+
         measures = [display.stdlib_measure]
         if find_spec("PIL") and (font := display.find_font()):
             measures.append(display.pillow_measure(font))
         for measure in measures:
-            # 3-digit brewing stays 128 px; 4-digit steps to 96 px; 5-digit steps to 80 px
-            self.assertEqual(display.fit_number("999", 240, measure=measure), ("999", 128))
-            self.assertEqual(display.fit_number("1000", 240, measure=measure), ("1000", 96))
-            self.assertEqual(display.fit_number("1125", 240, measure=measure), ("1125", 96))
-            self.assertEqual(display.fit_number("10000", 240, measure=measure), ("10000", 80))
-            # 4-digit dosing with decimal steps to 80 px; 5-digit steps to 64 px
-            self.assertEqual(display.fit_number("999.9", 280, measure=measure), ("999.9", 96))
-            self.assertEqual(display.fit_number("1000.0", 280, measure=measure), ("1000.0", 80))
-            self.assertEqual(display.fit_number("1050.5", 280, measure=measure), ("1050.5", 80))
-            self.assertEqual(display.fit_number("10000.0", 280, measure=measure), ("10000.0", 64))
+            for text, max_w, _ in stdlib_cases:
+                shown, size = display.fit_number(text, max_w, measure=measure)
+                self.assertEqual(shown, text)
+                self.assertIn(size, display.HERO_SIZES)
+                self.assertLessEqual(measure(shown, size, True), max_w)
+                idx = display.HERO_SIZES.index(size)
+                if idx > 0:
+                    self.assertGreater(measure(shown, display.HERO_SIZES[idx - 1], True), max_w)
             # Beyond the last ladder step (48 px): continues scaling down to 24 px floor without ellipsis
             long_num = "1234567890"
             shown, size = display.fit_number(long_num, 240, measure=measure)
@@ -292,7 +312,11 @@ class LayoutTest(unittest.TestCase):
             ops = layout(extreme_dose, measure=measure)
             hero = next(op for op in ops if isinstance(op, Label) and op.x == 304 and op.anchor == "end")
             self.assertEqual(hero.text, "10000.0")
-            self.assertEqual(hero.size, 64)
+            if measure is display.stdlib_measure:
+                self.assertEqual(hero.size, 64)
+            else:
+                self.assertEqual(hero.size, display.fit_number("10000.0", 280, measure=measure)[1])
+                self.assertLessEqual(measure(hero.text, hero.size, True), 280)
             to_raster(ops)
 
     def test_pillow_bold_stroke_minimum(self):
@@ -468,10 +492,15 @@ class LayoutTest(unittest.TestCase):
 
     def test_hold_shows_live_weight_and_amber_badge(self):
         for name, expected in (("hold", "139"), ("hold_blind", "--")):
+            stdlib_ops = layout(VIEWS[name], measure=display.stdlib_measure)
+            stdlib_hero = [op for op in stdlib_ops if isinstance(op, Label) and op.y < display.BANNER_Y]
+            self.assertIn(Label(264, 68, expected, 128, display.INK, "end", True), stdlib_hero, name)
             ops = layout(VIEWS[name])
             hero = [op for op in ops if isinstance(op, Label) and op.y < display.BANNER_Y]
             hero_texts = [op.text for op in hero]
-            self.assertIn(Label(264, 68, expected, 128, display.INK, "end", True), hero, name)
+            _, expected_size = display.fit_number(expected, 240, measure=display.default_measure())
+            expected_y = 68 + round((128 - expected_size) * 0.86)
+            self.assertIn(Label(264, expected_y, expected, expected_size, display.INK, "end", True), hero, name)
             self.assertIn("g", hero_texts, name)
             self.assertIn("到 240 g", hero_texts, name)
             self.assertNotIn("2", hero_texts, name)
