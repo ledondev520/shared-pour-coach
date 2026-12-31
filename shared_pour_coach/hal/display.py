@@ -190,8 +190,10 @@ def _brewing(view: HudView) -> list[Op]:
     weight = max(view.weight_g or 0.0, 0.0)
     ops: list[Op] = [Label(24, 12, stage.label if stage.label == "闷蒸" else f"第 {view.stage + 1}/{len(stages)} 段", 48, INK, bold=True),
                      Label(616, 12, clock(view.timer_s), 48, INK, "end", True)]
-    if view.state in ("rest", "hold"):
-        number, unit, note = f"{view.wait_s:.0f}", "秒后注水" if view.state == "rest" else "先等等", f"到 {stage.target_g:.0f} g"
+    if view.state == "rest":
+        number, unit, note = f"{view.wait_s:.0f}", "秒后注水", f"到 {stage.target_g:.0f} g"
+    elif view.state == "hold":
+        number, unit, note = f"{weight:.0f}" if view.weight_g is not None else "--", "g", f"到 {stage.target_g:.0f} g"
     elif view.state == "drain":
         number, unit, note = f"{weight:.0f}", "g", "等滴滤"
     else:
@@ -199,6 +201,8 @@ def _brewing(view: HudView) -> list[Op]:
     ops += [Label(264, 68, number, 128, INK, "end", True), Label(280, 136, unit, 48, MUTED)]  # the unit stays put while the digits change
     if note:
         ops.append(Label(616, 88, note, 32, OLIVE, "end"))
+    if view.state == "hold":
+        ops += [Box(504, 136, 112, 48, AMBER, 12), Label(560, 144, "暂停", 32, BANNER["warn"][1], "middle", True)]
     done = min(1.0, weight / recipe.water_g)
     ops += [Box(24, 212, 592, 24, LINE, 12), Box(24, 212, max(24, round(592 * done)), 24, GREEN, 12)]
     ops += [Box(22 + round(592 * s.target_g / recipe.water_g), 204, 4, 40, OLIVE) for s in stages[:-1]]

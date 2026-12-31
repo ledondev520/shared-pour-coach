@@ -43,6 +43,7 @@ VIEWS = {
     "fast": HudView(Phase.BREWING, "停，水多了", "stop", recipe=TEN, weight_g=612.0, flow_gps=19.6, timer_s=599, stage=9),
     "rest": HudView(Phase.BREWING, "停水，等下一段", recipe=TEN, weight_g=114, timer_s=70, stage=4, state="rest", wait_s=12),
     "hold": HudView(Phase.BREWING, "液面还高，先等等", "warn", recipe=THREE, weight_g=139, timer_s=75, stage=2, state="hold", wait_s=2),
+    "hold_blind": HudView(Phase.BREWING, "液面还高，先等等", "warn", recipe=THREE, weight_g=None, timer_s=75, stage=2, state="hold", wait_s=2),
     "drain": HudView(Phase.BREWING, "等它滴完", recipe=THREE, weight_g=240, timer_s=130, stage=2, state="drain"),
     "blind": HudView(Phase.BREWING, "秤断开了，先按时间走", "warn", recipe=THREE, timer_s=20),
     "review": HudView(Phase.POST_BREW_REVIEW, "下杯研磨细半格，水流收在中心", recipe=THREE, weight_g=240, timer_s=151, scores=(5, 2, 1),
@@ -125,6 +126,28 @@ class LayoutTest(unittest.TestCase):
         self.assertLessEqual(text_width(review_bed.text, review_bed.size), 592)
         self.assertTrue(review_bed.text.endswith("…"))
         self.assertIn("· 细粉堵塞", review_bed.text)
+
+    def test_hold_shows_live_weight_and_amber_badge(self):
+        for name, expected in (("hold", "139"), ("hold_blind", "--")):
+            ops = layout(VIEWS[name])
+            hero = [op for op in ops if isinstance(op, Label) and op.y < display.BANNER_Y]
+            hero_texts = [op.text for op in hero]
+            self.assertIn(Label(264, 68, expected, 128, display.INK, "end", True), hero, name)
+            self.assertIn("g", hero_texts, name)
+            self.assertIn("到 240 g", hero_texts, name)
+            self.assertNotIn("2", hero_texts, name)
+            self.assertNotIn("先等等", hero_texts, name)
+            amber_boxes = [op for op in ops if isinstance(op, display.Box) and op.y < display.BANNER_Y and op.color == display.AMBER]
+            self.assertEqual(len(amber_boxes), 1, name)
+            badge = [op for op in hero if op.text == "暂停"]
+            self.assertEqual(len(badge), 1, name)
+            self.assertEqual(badge[0].color, display.BANNER["warn"][1], name)
+
+    def test_rest_keeps_wait_countdown(self):
+        ops = layout(VIEWS["rest"])
+        hero = [op for op in ops if isinstance(op, Label) and op.y < display.BANNER_Y]
+        self.assertIn(Label(264, 68, "12", 128, display.INK, "end", True), hero)
+        self.assertIn("秒后注水", [op.text for op in hero])
 
     def test_the_brew_needs_a_plan(self):
         with self.assertRaises(ValueError):
