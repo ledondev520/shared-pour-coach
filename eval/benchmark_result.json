@@ -19,8 +19,9 @@
      "median_delay_s": null
     }
    },
-   "problem_cues": 8,
-   "false_alarms": 3,
+   "problem_cues": 5,
+   "false_alarms": 0,
+   "voice_drift": 3,
    "stages_announced": {
     "done": 125,
     "total": 125
@@ -1651,6 +1652,7 @@
    "id": "set_water",
    "group": "voice",
    "title": "冲到一半改总水量",
+   "voice_mutated": true,
    "baseline": {
     "said": [],
     "caught": [],
@@ -1691,6 +1693,7 @@
    "id": "set_stages",
    "group": "voice",
    "title": "开始前把十段改成三段",
+   "voice_mutated": true,
    "baseline": {
     "said": [
      "8.2s overpour",
@@ -1698,12 +1701,13 @@
      "46.9s overpour"
     ],
     "caught": [],
-    "false_alarms": [
+    "false_alarms": [],
+    "stages_announced": 3,
+    "voice_drift": [
      "8.2s overpour",
      "34.4s overpour",
      "46.9s overpour"
     ],
-    "stages_announced": 3,
     "spoken_per_min": 3.0
    },
    "coach": {

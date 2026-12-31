@@ -46,6 +46,7 @@ class Scenario:
     checks: tuple[tuple[str, str, object], ...] = ()  # (skill, path in the outcome, expected)
     stages: int = 0  # pours that should be announced
     outage: bool = False  # every live vision call fails
+    voice_mutated: bool = False  # a voice command changes the active recipe
 
 
 def pours(recipe: Recipe, **changes: dict) -> list[tuple[float, float, float]]:
@@ -133,9 +134,9 @@ def _fields(**truth: str) -> tuple:
 
 def all_scenarios() -> list[Scenario]:
     def cup(id: str, group: str, title: str, script=None, mistakes: tuple = (), checks: tuple = (), outage: bool = False,
-            bean: BeanCard = BEAN3, stages: int = 3, **how) -> Scenario:
+            bean: BeanCard = BEAN3, stages: int = 3, voice_mutated: bool = False, **how) -> Scenario:
         records, high = brew(bean.recipe, script, **how)
-        return Scenario(id, group, title, records, bean, mistakes + high, checks, stages, outage)
+        return Scenario(id, group, title, records, bean, mistakes + high, checks, stages, outage, voice_mutated)
 
     three, ten = cup, partial(cup, bean=BEAN10, stages=10)
 
@@ -206,9 +207,9 @@ def all_scenarios() -> list[Scenario]:
         three("ask_amount", "voice", "问这段注到多少", checks=(("answer", "cue:answer", "139"),), say=((p2 + 5, "教练，这段要注到多少克？"),)),
         three("ask_level", "voice", "问液面，必须看画面", pours(THREE, p2={"flow": 6}), checks=(("answer", "cue:answer", "偏高"),), drain=0.25, say=((p2 + 14, "液面是不是太高了？"),)),
         three("set_water", "voice", "冲到一半改总水量", pours(replace(THREE, stages=THREE.stages[:2] + (replace(THREE.stages[2], target_g=220.0),))),
-              checks=(("command", "recipe.water_g", 220.0), ("command", "cue:stage", "220 克")), say=((50, "总水量改成二百二十克"),)),
+              checks=(("command", "recipe.water_g", 220.0), ("command", "cue:stage", "220 克")), voice_mutated=True, say=((50, "总水量改成二百二十克"),)),
         ten("set_stages", "voice", "开始前把十段改成三段", pours(replace(TEN, stages=recipes.plan(20, 280, 3, TEN.total_s))),
-            checks=(("command", "cue:stage", "第 3 段"), ("command", "brew.pours.#", 3)), stages=3, say=((-1.5, "帮我切换到三段式"),)),
+            checks=(("command", "cue:stage", "第 3 段"), ("command", "brew.pours.#", 3)), stages=3, voice_mutated=True, say=((-1.5, "帮我切换到三段式"),)),
         three("refuse_bad_water", "voice", "离谱的水量要拒绝", checks=(("command", "recipe.water_g", 240.0), ("command", "cue:refused", "60 到 800")),
               say=((12, "把水量改成 900 克"),)),
         three("taste_sour", "voice", "说出口感，得到下一杯建议", checks=(("taste", "taste.verdict", "sour_weak"), ("advice", "next_cup", "细半格")),

@@ -257,6 +257,8 @@ def shown(item: dict, system: str) -> str:
     parts += [f"没指出{MISTAKES[c['mistake']]}" for c in result["caught"] if c["delay_s"] is None]
     if result["false_alarms"]:
         parts.append(f"误报 {len(result['false_alarms'])} 次")
+    if drift := result.get("voice_drift"):
+        parts.append(f"未听见语音改配方，触发提示 {len(drift)} 次（不计误报）")
     if checks := result.get("checks"):
         parts.append(f"功能检查 {sum(c['ok'] for c in checks)}/{len(checks)}")
     return "，".join(parts) or ("没测" if item["coach"].get("checks") else "没有误报")
