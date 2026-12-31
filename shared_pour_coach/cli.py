@@ -68,7 +68,11 @@ def _checks():
     sound = player() or say_command()
     yield "扬声器", bool(sound), " ".join(sound) if sound else "需要 aplay；macOS 自带"
     yield "麦克风", board_here or module("sounddevice") or bool(shutil.which("arecord")), "MaixPy、sounddevice 或 arecord"
-    yield "HUD 字体", bool(module("PIL") and find_font()), find_font() if module("PIL") and find_font() else "没有 Pillow 或中文字体，用自带点阵字"
+    font = find_font()
+    if module("PIL") and font:
+        yield "HUD 字体", True, f"Pillow + {font}"
+    else:
+        yield "HUD 字体", True, "自带点阵字（未启用 Pillow 或中文字体，无需额外安装）"
     yield "MAP_API_KEY", bool(os.environ.get("MAP_API_KEY")), "" if os.environ.get("MAP_API_KEY") else "真实模型要用个人 MAP Key"
     speaker = Speaker(silent=True)
     cached = sum(speaker.path(*line).exists() for line in FIXED_LINES)
