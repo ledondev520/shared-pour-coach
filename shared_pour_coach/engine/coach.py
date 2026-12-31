@@ -48,7 +48,8 @@ class CoachEngine:
         self.provider, self.jobs, self.session, self.store, self.can_listen = provider, jobs, session, store, can_listen
         self.hint = hint or ("说“开始冲煮”" if provider else "点屏幕开始")  # on the idle screen: how to begin
         self.phase, self.bean = Phase.IDLE, bean
-        self.recipe: Recipe = bean.recipe if bean and bean.recipe else recipes.default_recipe()
+        self._base_recipe: Recipe = bean.recipe if bean and bean.recipe else recipes.default_recipe()
+        self.recipe: Recipe = self._base_recipe
         self.completed: list[dict] = []  # audit trails of finished brews, for the runner to collect
         self.guard = CoachFusionGuard()
         self._epoch, self._since = 0, 0
@@ -120,8 +121,14 @@ class CoachEngine:
         if started:
             self._start_brew(now_ms, frame.timer_ms)
             self.brew.feed(frame, now_ms)
-        elif self.phase is not Phase.POST_BREW_REVIEW and self.dose.feed(frame, now_ms):
-            self._dose_locked(now_ms)
+        elif self.phase is not Phase.POST_BREW_REVIEW:
+            before = (self.dose.dose_g, self.dose.source)
+            if self.dose.feed(frame, now_ms):
+                self._dose_locked(now_ms)
+            elif (self.dose.dose_g, self.dose.source) != before:
+                self._sync_recipe()
+                if not self.dose._locked:
+                    self.guard.withdraw("dose")
 
     def on_frame(self, packet: FramePacket, now_ms: int) -> None:
         self._frame = packet
@@ -152,7 +159,8 @@ class CoachEngine:
         """Take over the bar's active bean, unless a cup is already being prepared."""
         if self.phase is not Phase.IDLE:
             return False
-        self.bean, self.recipe = bean, bean.recipe or recipes.default_recipe(process=bean.process)
+        self.bean, self._base_recipe = bean, bean.recipe or recipes.default_recipe(process=bean.process)
+        self._sync_recipe()
         self._recall()
         return True
 
@@ -335,8 +343,12 @@ class CoachEngine:
 
     # --- transitions ---------------------------------------------------------------------------
 
+    def _sync_recipe(self) -> None:
+        self.recipe = recipes.with_dose(self._base_recipe, self.dose.dose_g) if self.dose.dose_g is not None else self._base_recipe
+
     def _reset(self, now_ms: int) -> None:
         self._begin()
+        self._sync_recipe()
         self._recall()
         self.guard.new_brew()
         self._enter(Phase.IDLE, now_ms)
@@ -350,8 +362,8 @@ class CoachEngine:
         return self.brief["cue"] if self.brief else ""
 
     def _dose_locked(self, now_ms: int) -> None:
-        planned = self.recipe.dose_g
-        self.recipe = recipes.with_dose(self.recipe, self.dose.dose_g)
+        planned = self._base_recipe.dose_g
+        self._sync_recipe()
         if self.phase is Phase.IDLE:
             self._enter(Phase.PREP_DOSE, now_ms)
         # Both numbers are spoken, so a cup or rinse water mistaken for the dose is heard at once.
@@ -474,9 +486,8 @@ class CoachEngine:
         if known:
             self.bean = replace(card, bean_id=old.bean_id, recipe=old.recipe, freshness=old.freshness)  # keep the tuned recipe
         else:
-            self.bean, self.recipe = card, recipes.default_recipe(process=card.process)
-        if self.dose.dose_g:
-            self.recipe = recipes.with_dose(self.recipe, self.dose.dose_g)
+            self.bean, self._base_recipe = card, recipes.default_recipe(process=card.process)
+        self._sync_recipe()
         self._recall()
         self._read_note = f"{card.by or self.provider.credit('ocr')} · {'沿用调好的' if known else '按处理法选'}配方"
         self._read_ms, self._cue = now_ms, None  # "try again" is no longer true
@@ -505,12 +516,19 @@ class CoachEngine:
             return
         poured, elapsed = (self.brew.peak_g, self.brew.timer_ms(now_ms) / 1000) if self.brew else (0.0, 0.0)
         try:
-            self.recipe = recipes.adjust(self.recipe, action.name, action.value, poured, elapsed)
+            updated = recipes.adjust(self.recipe, action.name, action.value, poured, elapsed)
         except ValueError as e:
             self.guard.offer("refused", now_ms, str(e))
             return
+        self.recipe = updated
         if self.brew:
             self.brew.recipe, self._announced = self.recipe, -1
+        elif self.dose.dose_g is None or action.name == "set_dose":
+            self._base_recipe = updated
+        elif action.name == "set_water":
+            self._base_recipe = recipes.with_dose(updated, self._base_recipe.dose_g)
+        else:
+            self._base_recipe = recipes.adjust(self._base_recipe, action.name, action.value)
         plan = self.recipe
         self.guard.offer("adjusted", now_ms, {
             "set_water": f"好，总水量 {plan.water_g:.0f} 克", "set_stages": f"好，改成 {len(plan.stages)} 段",

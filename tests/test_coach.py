@@ -5,6 +5,7 @@ import support  # noqa: F401 - sets the import path
 
 from scenarios import BEAN3, THREE, ZH, brew, pours
 from shared_pour_coach.engine.coach import CoachEngine
+from shared_pour_coach.engine.dose import TTL_MS
 from shared_pour_coach.engine.jobs import ReplayJobs
 from shared_pour_coach.hal.camera import render_scene
 from shared_pour_coach.hal.scale import decode, encode_event, encode_weight
@@ -145,6 +146,78 @@ class PhasesTest(unittest.TestCase):
         self.assertEqual(bench.engine.recipe.temp_c, "90°C")
         bench.touch("start")
         self.assertFalse(bench.engine.use_bean(BEAN3))  # not while a cup is being prepared
+
+    def test_rinse_rollback_without_prior_dose_restores_base_recipe_and_withdraws_pending_cue(self):
+        records, _ = brew(THREE, rinse=(22.0, 80.0))
+        audit, = run_replay(records, OfflineProvider(), bean=BEAN3).completed
+        self.assertEqual(audit["dose"], {"g": 15.0, "source": "recipe"})
+        self.assertEqual((audit["recipe"]["dose_g"], audit["recipe"]["water_g"]), (15.0, 240.0))
+
+        bench = Bench().run(0.5).touch("start").run(0.5)  # "prep" spoken; quiet window holds back a mistaken "dose" cue
+        bench.grams = 22.0
+        bench.run(1.5)
+        self.assertEqual(bench.engine.dose.dose_g, 22.0)
+        self.assertAlmostEqual(bench.engine.recipe.water_g, 352.0)
+        bench.grams = 80.0
+        bench.run(1.0)
+        bench.grams = 0.0
+        bench.run(3.0)
+        self.assertIsNone(bench.engine.dose.dose_g)
+        self.assertEqual((bench.engine.recipe.dose_g, bench.engine.recipe.water_g), (15.0, 240.0))
+        self.assertNotIn("dose", bench.codes())
+
+    def test_rinse_rollback_with_prior_dose_restores_real_dose_recipe(self):
+        bench = Bench().weigh(15.0)
+        self.assertEqual((bench.engine.dose.dose_g, bench.engine.dose.source), (15.0, "scale"))
+        self.assertEqual((bench.engine.recipe.dose_g, bench.engine.recipe.water_g), (15.0, 240.0))
+        bench.grams = 30.0
+        bench.run(1.5)
+        self.assertEqual((bench.engine.dose.dose_g, bench.engine.recipe.water_g), (30.0, 480.0))
+        bench.grams = 80.0
+        bench.run(1.0)
+        bench.grams = 0.0
+        bench.run(1.0)
+        self.assertEqual((bench.engine.dose.dose_g, bench.engine.dose.source), (15.0, "scale"))
+        self.assertEqual((bench.engine.recipe.dose_g, bench.engine.recipe.water_g), (15.0, 240.0))
+
+    def test_dose_ttl_expiry_restores_base_recipe(self):
+        bench = Bench().weigh(18.0)
+        self.assertEqual((bench.engine.recipe.dose_g, bench.engine.recipe.water_g), (18.0, 288.0))
+        bench.now += TTL_MS + 1000
+        bench.engine.on_scale(decode(encode_weight(0, 0, 0)), bench.now)
+        self.assertIsNone(bench.engine.dose.dose_g)
+        self.assertEqual((bench.engine.recipe.dose_g, bench.engine.recipe.water_g), (15.0, 240.0))
+
+    def test_voice_adjustments_survive_dose_lock_rollback_and_reset(self):
+        bench = Bench().run(0.5)
+        bench.say("总水量改成二百六十克").run(1.0)
+        bench.say("帮我切换到四段式").run(1.0)
+        bench.say("水温改成 90 度").run(1.0)
+        self.assertEqual((bench.engine.recipe.water_g, len(bench.engine.recipe.stages), bench.engine.recipe.temp_c), (260.0, 4, "90°C"))
+
+        bench.weigh(18.0)
+        self.assertEqual((bench.engine.recipe.dose_g, bench.engine.recipe.water_g, len(bench.engine.recipe.stages), bench.engine.recipe.temp_c),
+                         (18.0, 312.0, 4, "90°C"))
+        bench.grams = 30.0
+        bench.run(1.5)
+        bench.grams = 80.0
+        bench.run(1.0)
+        self.assertEqual((bench.engine.dose.dose_g, bench.engine.recipe.dose_g, bench.engine.recipe.water_g, len(bench.engine.recipe.stages), bench.engine.recipe.temp_c),
+                         (18.0, 18.0, 312.0, 4, "90°C"))
+
+        bench.touch("cancel").run(0.5)
+        self.assertIsNone(bench.engine.dose.dose_g)
+        self.assertEqual((bench.engine.recipe.dose_g, bench.engine.recipe.water_g, len(bench.engine.recipe.stages), bench.engine.recipe.temp_c),
+                         (15.0, 260.0, 4, "90°C"))
+
+        dose_bench = Bench().run(0.5).say("粉量改成 18 克").run(1.0)
+        self.assertEqual((dose_bench.engine.recipe.dose_g, dose_bench.engine.recipe.water_g), (18.0, 288.0))
+        dose_bench.grams = 22.0
+        dose_bench.run(1.5)
+        dose_bench.grams = 80.0
+        dose_bench.run(1.0)
+        self.assertIsNone(dose_bench.engine.dose.dose_g)
+        self.assertEqual((dose_bench.engine.recipe.dose_g, dose_bench.engine.recipe.water_g), (18.0, 288.0))
 
 
 class ScanTest(unittest.TestCase):
