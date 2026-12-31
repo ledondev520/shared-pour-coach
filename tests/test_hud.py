@@ -356,6 +356,27 @@ class LayoutTest(unittest.TestCase):
                 for i, a in enumerate(boxes):
                     for b in boxes[i + 1:]:
                         self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (name, measure, a, b))
+        boundary_views = (
+            ("banner_punct", HudView(Phase.BREWING, "一二三四五六七八九十十一。", recipe=THREE)),
+            ("banner_early_comma", HudView(Phase.BREWING, "停，水柱太大快收回中心稳住别动", recipe=THREE)),
+            ("idle_punct", HudView(Phase.IDLE, "开始", bean=BeanCard("一二三四五六七八九十十。"), recipe=THREE)),
+            ("scan_punct", HudView(Phase.BEAN_SCAN, "扫豆袋", bean=BeanCard("一二三四五六七。"))),
+        )
+        for name, view in boundary_views:
+            for op in layout(view):
+                if not isinstance(op, Label) or not op.text:
+                    continue
+                anchor = {"start": "l", "middle": "m", "end": "r"}[op.anchor] + "s"
+                sw = display._stroke_width(op.size, op.bold)
+                x0, y0, x1, y1 = draw.textbbox((op.x, op.y + op.size * 0.86), op.text, font=display._typeface(font, op.size),
+                                               anchor=anchor, stroke_width=sw)
+                self.assertTrue(0 <= x0 <= x1 <= WIDTH and 0 <= y0 <= y1 <= HEIGHT, (name, op, (x0, y0, x1, y1)))
+                if name.startswith("banner_") and op.y >= display.BANNER_Y:
+                    self.assertTrue(24 <= x0 and x1 <= 616, (name, op.text, (x0, x1)))
+                if name == "idle_punct" and op.x == 48 and op.size == 48:
+                    self.assertTrue(48 - sw <= x0 and x1 <= 616, (name, op.text, (x0, x1)))
+                if name == "scan_punct" and op.x == 392:
+                    self.assertTrue(392 - sw <= x0 and x1 <= 616 + sw, (name, op.text, (x0, x1)))
 
     def test_banner_carries_the_message(self):
         for name in ("pour", "fast", "review", "hold"):
@@ -365,8 +386,38 @@ class LayoutTest(unittest.TestCase):
         self.assertTrue(len(cut) == 2 and cut[1].endswith("…"), cut)
 
     def test_lines_break_where_a_reader_would(self):
-        self.assertEqual(display.wrap("下杯研磨细半格，水流收在中心", 592, 48, 2), ["下杯研磨细半格，", "水流收在中心"])
-        self.assertEqual(display.wrap("一二三四。", 32 * 4, 32, 2), ["一二三四。"])  # a full stop never starts a line
+        measures = [("stdlib", display.stdlib_measure)]
+        if find_spec("PIL") and (font := display.find_font()):
+            measures.append(("pillow", display.pillow_measure(font)))
+
+        for backend, measure in measures:
+            self.assertEqual(display.wrap("下杯研磨细半格，水流收在中心", 592, 48, 2, measure=measure), ["下杯研磨细半格，", "水流收在中心"], backend)
+            pulled = display.wrap("一二三四。", 32 * 4, 32, 2, measure=measure)
+            self.assertEqual(pulled, ["一二三", "四。"], backend)
+            self.assertTrue(all(measure(line, 32, False) <= 128 for line in pulled), (backend, pulled))
+
+            for cue in ("停，水柱太大快收回中心稳住别动", "停，不要再倒水了液面已经快溢出来", "对，现在就可以开始第二段注水了。"):
+                wrapped = display.wrap(cue, 592, 48, 2, bold=True, measure=measure)
+                self.assertEqual(len(wrapped), 2, (backend, cue, wrapped))
+                self.assertFalse(any(line.endswith("…") for line in wrapped), (backend, cue, wrapped))
+                self.assertEqual("".join(wrapped), cue, (backend, cue, wrapped))
+                self.assertTrue(all(measure(line, 48, True) <= 592 for line in wrapped), (backend, cue, wrapped))
+
+            for text, width, size, lines in (
+                    ("一二三四五六七八九十十一。", 592, 48, 2),
+                    ("一二三四五六七八九十十。", 544, 48, 2),
+                    ("一二三四五六七。", 224, 32, 3),
+            ):
+                wrapped = display.wrap(text, width, size, lines, bold=True, measure=measure)
+                self.assertEqual(len(wrapped), 2, (backend, text, wrapped))
+                self.assertEqual("".join(wrapped), text, (backend, text, wrapped))
+                self.assertFalse(wrapped[1].startswith("。"), (backend, text, wrapped))
+                self.assertTrue(all(measure(line, size, True) <= width for line in wrapped), (backend, text, wrapped))
+
+            # Consecutive closing punctuation pulls the preceding character; repeated punctuation / narrow widths still terminate.
+            self.assertEqual(display.wrap("一二三四）。”", 32 * 4, 32, 2, measure=measure), ["一二三", "四）。”"], backend)
+            self.assertEqual(display.wrap("。。。。", 32 * 2, 32, 2, measure=measure), ["。。", "。。"], backend)
+            self.assertEqual(display.wrap("一。", 32, 32, 2, measure=measure), ["一", "。"], backend)
 
     def test_fit_truncates_by_character_on_single_line(self):
         live = "1:14 · 91-92°C · 10 段 · 中细均匀（稳流前提下略细半格增浓度）"
@@ -526,20 +577,34 @@ class LayoutTest(unittest.TestCase):
         cues.append(("offline:amount", _reply("注到多少克", None, {"target_g": 800, "weight_g": 100})))
         cues.append(("offline:fallback", _reply("今天天气", None, {})))
 
-        # 7. Online _spoken fallback ceiling
+        # 7. Online _spoken fallback ceiling and urgent early-comma cues
         for sample in (
                 "液面正常，照这个节奏继续稳稳注水，到点就停。",
                 "没听清。先停水，等液面降下去再继续注水。",
                 "这是一个没有任何标点符号的超级长句子用来测试硬上限",
         ):
             cues.append((f"spoken:{sample[:6]}", minicpm_openai._spoken(sample)))
+        for sample in (
+                "停，水柱太大快收回中心稳住别动",
+                "停，不要再倒水了液面已经快溢出来",
+                "对，现在就可以开始第二段注水了。",
+        ):
+            cues.append((f"early_comma:{sample[:6]}", sample))
+
+        measures = [("stdlib", display.stdlib_measure)]
+        if find_spec("PIL") and (font := display.find_font()):
+            measures.append(("pillow", display.pillow_measure(font)))
 
         for source, text in cues:
             self.assertLessEqual(len(text), 16, (source, len(text), text))
-            banner_lines = [op.text for op in layout(HudView(Phase.BREWING, text, recipe=THREE))
-                            if isinstance(op, Label) and op.y >= display.BANNER_Y]
-            self.assertFalse(any(line.endswith("…") for line in banner_lines), (source, text, banner_lines))
-            self.assertEqual("".join(banner_lines), text, (source, text, banner_lines))
+            for backend, measure in measures:
+                banner_ops = [op for op in layout(HudView(Phase.BREWING, text, recipe=THREE), measure=measure)
+                              if isinstance(op, Label) and op.y >= display.BANNER_Y]
+                banner_lines = [op.text for op in banner_ops]
+                self.assertFalse(any(line.endswith("…") for line in banner_lines), (backend, source, text, banner_lines))
+                self.assertEqual("".join(banner_lines), text, (backend, source, text, banner_lines))
+                for op in banner_ops:
+                    self.assertLessEqual(measure(op.text, op.size, op.bold), 592, (backend, source, op))
 
 
 class TouchButtonsTest(unittest.TestCase):
