@@ -17,7 +17,7 @@ from scenarios import BEAN3, TEN, THREE, ZH
 from shared_pour_coach import net
 from shared_pour_coach.hal import display
 from shared_pour_coach.hal.camera import render_scene
-from shared_pour_coach.hal.display import (HEIGHT, WIDTH, FileDisplay, FramebufferDisplay, HudView, Label, layout, open_display, render, to_html, to_raster,
+from shared_pour_coach.hal.display import (HEIGHT, WIDTH, Box, FileDisplay, FramebufferDisplay, HudView, Label, layout, open_display, render, to_html, to_raster,
                                            to_svg)
 from shared_pour_coach.hal.pixels import Raster, read_ppm, text_width
 from shared_pour_coach.models import BeanCard, BedReport, Phase
@@ -46,23 +46,42 @@ VIEWS = {
 
 
 class LayoutTest(unittest.TestCase):
+    @staticmethod
+    def _is_background(op: Box) -> bool:
+        return (
+            ((op.x, op.y, op.w, op.h) == (0, 0, WIDTH, HEIGHT) and op.color == display.PAPER)
+            or op.color == display.CARD
+            or (op.x, op.y, op.w, op.h) == (0, display.BANNER_Y, WIDTH, HEIGHT - display.BANNER_Y)
+        )
+
+    def _assert_screen_layout(self, name: str, view: HudView) -> None:
+        texts, shapes = [], []
+        for op in layout(view):
+            if isinstance(op, Label):
+                left = display._left(op, text_width(op.text, op.size))
+                box = (left, op.y, left + text_width(op.text, op.size), op.y + op.size, op.text)
+                texts.append(box)
+                self.assertGreaterEqual(op.size, 24, (name, op.text))  # readable from arm's length
+            else:
+                box = (op.x, op.y, op.x + op.w, op.y + op.h, None)
+                if isinstance(op, Box) and not self._is_background(op):
+                    shapes.append(box)
+            x0, y0, x1, y1, _ = box
+            self.assertTrue(0 <= x0 <= x1 <= WIDTH and 0 <= y0 <= y1 <= HEIGHT, (name, box))
+        for i, a in enumerate(texts):
+            for b in texts[i + 1:]:
+                self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (name, a, b))
+            for b in shapes:
+                self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (name, a, b))
+
     def test_every_screen_fits_and_nothing_overlaps(self):
         self.assertEqual({v.phase for v in VIEWS.values()}, set(Phase))
         for name, view in VIEWS.items():
-            boxes = []
-            for op in layout(view):
-                if isinstance(op, Label):
-                    left = display._left(op, text_width(op.text, op.size))
-                    boxes.append((left, op.y, left + text_width(op.text, op.size), op.y + op.size, op.text))
-                    self.assertGreaterEqual(op.size, 24, (name, op.text))  # readable from arm's length
-                else:
-                    boxes.append((op.x, op.y, op.x + op.w, op.y + op.h, None))
-                x0, y0, x1, y1, _ = boxes[-1]
-                self.assertTrue(0 <= x0 <= x1 <= WIDTH and 0 <= y0 <= y1 <= HEIGHT, (name, boxes[-1]))
-            texts = [b for b in boxes if b[4]]
-            for i, a in enumerate(texts):
-                for b in texts[i + 1:]:
-                    self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (name, a, b))
+            self._assert_screen_layout(name, view)
+
+    def test_fast_flow_boundaries_do_not_overlap(self):
+        for flow_gps in (-1.0, 10.0, 19.6, 100.0):
+            self._assert_screen_layout(f"fast_{flow_gps}", replace(VIEWS["fast"], flow_gps=flow_gps))
 
     def test_banner_carries_the_message(self):
         for name in ("pour", "fast", "review", "hold"):

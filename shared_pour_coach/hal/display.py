@@ -199,10 +199,10 @@ def _brewing(view: HudView) -> list[Op]:
     ops += [Box(24, 212, 592, 24, LINE, 12), Box(24, 212, max(24, round(592 * done)), 24, GREEN, 12)]
     ops += [Box(22 + round(592 * s.target_g / recipe.water_g), 204, 4, 40, OLIVE) for s in stages[:-1]]
     flow = min(max(view.flow_gps, 0.0), FLOW_MAX)
-    low, high = (120 + round(340 * v / FLOW_MAX) for v in FLOW_BAND)
+    low, high = (120 + round(300 * v / FLOW_MAX) for v in FLOW_BAND)
     fast = view.flow_gps > 8
-    ops += [Label(24, 280, "水流", 32, OLIVE), Box(120, 286, 340, 20, LINE, 10), Box(low, 286, high - low, 20, SAGE),
-            Box(116 + round(340 * flow / FLOW_MAX), 272, 8, 48, RED if fast else GREEN, 4),
+    ops += [Label(24, 280, "水流", 32, OLIVE), Box(120, 286, 300, 20, LINE, 10), Box(low, 286, high - low, 20, SAGE),
+            Box(116 + round(300 * flow / FLOW_MAX), 272, 8, 48, RED if fast else GREEN, 4),
             Label(550, 272, f"{max(view.flow_gps, 0.0):.1f}", 48, RED if fast else INK, "end", True), Label(562, 292, "g/s", 24, MUTED)]
     return ops
 
