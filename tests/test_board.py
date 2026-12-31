@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 from support import ROOT, driver
 
-from shared_pour_coach.hal.board import BUSY_FILE, BusyLock, exit_button, gesture, open_touch
-from shared_pour_coach.hal.display import BANNER_Y
+from shared_pour_coach.hal.board import BUSY_FILE, BusyLock, exit_button, gesture, open_touch, resolve_touch
+from shared_pour_coach.hal.display import BANNER_Y, touch_buttons
 from shared_pour_coach.models import Phase
 
 
@@ -94,6 +94,7 @@ class TouchTest(unittest.TestCase):
             panel = open_touch()
         got = [panel.poll(t * 500) for t in range(10)]
         self.assertEqual(got, [None, None, None, (400, False), None, None, None, (50, True), None, None])
+        self.assertEqual(panel.x, 5)  # where the last touch began
 
     def test_no_panel_and_no_button_elsewhere(self):
         with driver("maix"):
@@ -117,6 +118,22 @@ class TouchTest(unittest.TestCase):
                 (Phase.BREWING, top, True, True, "next"), (Phase.BEAN_SCAN, top, True, True, "cancel"), (Phase.BEAN_SCAN, top, False, True, "next"),
                 (Phase.POST_BREW_REVIEW, top, False, True, "next"), (Phase.POST_BREW_REVIEW, banner, False, True, "listen")):
             self.assertEqual(gesture(phase, y, long, mic), wanted, (phase, y, long, mic))
+            self.assertEqual(resolve_touch(phase, None, y, long, mic), wanted)  # a panel that reports no x keeps the old meaning
+
+    def test_a_finger_on_a_button_means_what_it_says(self):
+        for phase in Phase:
+            for button in touch_buttons(phase, can_listen=True):
+                for x, y in ((button.x, button.y), (button.x + button.w - 1, button.y + button.h - 1), (button.x + button.w // 2, button.y + button.h + 6)):
+                    for long in (False, True):  # a slow, careful press on 偏酸 must not cancel the review
+                        self.assertEqual(resolve_touch(phase, x, y, long, can_listen=True), button.action, (phase, button, long))
+
+    def test_beside_the_buttons_the_gestures_stay(self):
+        for phase in Phase:
+            for x, y in ((320, 30), (320, BANNER_Y + 40)):
+                for long in (False, True):
+                    for mic in (False, True):
+                        self.assertEqual(resolve_touch(phase, x, y, long, can_listen=mic), gesture(phase, y, long, mic), (phase, y, long, mic))
+        self.assertEqual(resolve_touch(Phase.IDLE, 560, 300, False, can_listen=False, can_scan=False), "start")  # nothing hidden answers
 
 
 if __name__ == "__main__":

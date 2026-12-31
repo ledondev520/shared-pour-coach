@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分杯教练 · 控制台</title>
+<link rel="icon" href="data:,">
+<style>
+/* The board's screen on the left, what MiniCPM changed on the right, the memory of earlier cups below. Colors are the HUD's own. */
+:root {
+  color-scheme: light;
+  --paper: #f3f1e9; --card: #fffef9; --line: #dbddd2; --sage: #5c7a58;
+  --ink: #292e25; --olive: #4a5144; --muted: #62665a; --green: #385b43; --amber: #9e5c16; --red: #a1462e;
+  --sans: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 var(--sans); }
+header, main { max-width: 1200px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding-top: 24px; padding-bottom: 14px; }
+h1 { margin: 0; font-size: 26px; line-height: 1.3; }
+h2 { margin: 0 0 10px; font-size: 20px; line-height: 1.35; }
+h3 { margin: 0 0 6px; font-size: 15px; }
+p { margin: 0 0 10px; }
+code { font: 0.9em ui-monospace, Menlo, Consolas, monospace; }
+section { padding: 20px 0 8px; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.muted { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+#link { margin-left: auto; font-size: 14px; color: var(--muted); }
+#link::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--sage); }
+#link.off::before { background: var(--red); }
+
+#bar { display: grid; gap: 18px 28px; grid-template-columns: minmax(0, 640px) minmax(0, 1fr); align-items: start; padding-top: 0; }
+#screen { position: relative; border: 10px solid var(--ink); border-radius: 18px; background: var(--ink); overflow: hidden; touch-action: manipulation; }
+#screen img { display: block; width: 100%; aspect-ratio: 4 / 3; cursor: pointer; user-select: none; }
+#zones button { position: absolute; border: 0; border-radius: 10px; background: transparent; cursor: pointer; padding: 0; }
+#zones button:hover { background: rgb(255 254 249 / 0.18); outline: 3px solid var(--amber); outline-offset: -3px; }
+#message { min-height: 24px; margin: 8px 2px; font-size: 14px; color: var(--olive); }
+#message.bad { color: var(--red); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.row > .name { flex: 0 0 4.2em; font-size: 14px; color: var(--muted); }
+button.key { min-height: 44px; padding: 6px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: 600 15px/1.3 var(--sans); cursor: pointer; }
+button.key:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
+button.key:disabled { color: var(--muted); opacity: 0.55; cursor: not-allowed; }
+button.main { background: var(--green); border-color: var(--green); color: var(--card); }
+button.main:hover:not(:disabled) { background: var(--ink); color: var(--card); }
+input, textarea { width: 100%; border: 1px solid var(--muted); border-radius: 8px; background: var(--card); color: var(--ink); font: 16px/1.5 var(--sans); }
+input { flex: 1 1 12em; min-width: 0; min-height: 44px; padding: 6px 12px; }
+textarea { min-height: 150px; padding: 10px 12px; font-size: 14px; resize: vertical; }
+
+#now { border-left: 5px solid var(--sage); margin-bottom: 14px; }
+#now.act { border-left-color: var(--amber); }
+#now strong { display: block; margin: 2px 0; font-size: 20px; line-height: 1.35; }
+ol, ul { margin: 0; padding: 0; list-style: none; }
+.calls { max-height: 430px; overflow-y: auto; }
+.calls li { padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.calls .who { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--muted); font-size: 13px; }
+.calls .who b { color: var(--ink); }
+.calls .changed { font-weight: 600; color: var(--green); }
+.calls .changed::before { content: "→ "; }
+.calls .error { color: var(--red); }
+.said li { display: flex; gap: 10px; padding: 3px 2px; font-size: 14px; }
+time { flex: 0 0 3.2em; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.tiles { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tiles .card { padding: 10px 14px; }
+.tiles b { display: block; font-size: 24px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.two { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 14px; margin: 0; font-size: 15px; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+
+#charts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); margin-bottom: 14px; }
+figure { position: relative; margin: 0; }
+figure svg { display: block; width: 100%; height: auto; overflow: visible; font: 12px var(--sans); }
+figure text { fill: var(--muted); }
+figure text.last { fill: var(--ink); font-weight: 700; font-size: 14px; }
+figure .grid { stroke: var(--line); }
+figure polyline { fill: none; stroke: var(--sage); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+figure .dot { fill: var(--sage); stroke: var(--card); stroke-width: 2; }
+figure g:hover .dot, figure g:focus .dot { fill: var(--ink); }
+figure g:focus { outline: none; }
+figure g:focus-visible .hit { stroke: var(--amber); stroke-width: 3; }
+.hit { fill: transparent; }
+.tip { position: absolute; z-index: 1; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); box-shadow: 0 4px 16px rgb(41 46 37 / 0.14);
+  font-size: 13px; pointer-events: none; transform: translate(-50%, -100%); width: max-content; max-width: 220px; }
+.tip b { display: block; font-size: 15px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+thead th { font-size: 13px; color: var(--muted); }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#audits li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+#audit { margin-top: 12px; }
+#fields > div { margin-bottom: 14px; }
+#fields .row { justify-content: space-between; margin-bottom: 4px; }
+footer { padding: 20px 0 48px; }
+
+@media (max-width: 900px) {
+  #bar { grid-template-columns: minmax(0, 1fr); }
+  .calls { max-height: none; }
+}
+@media (max-width: 620px) {
+  header { padding-top: 14px; }
+  h1 { font-size: 21px; }
+  #link { margin-left: 0; }
+  #screen { border-width: 6px; border-radius: 12px; }
+  .tiles, .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .row > .name { flex-basis: 100%; }
+  .row > button.key { flex: 1 1 auto; padding: 6px 10px; }
+  #fields .row > button.key { flex: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>分杯教练 · 控制台</h1>
+  <span id="mode" class="muted"></span>
+  <span id="link" class="off" role="status">正在连接</span>
+</header>
+<main>
+<section id="bar">
+  <div>
+    <div id="screen">
+      <img id="hud" alt="松果 CAM 的屏幕" draggable="false">
+      <div id="zones"></div>
+    </div>
+    <p id="message" role="status"></p>
+    <div class="row" id="demo" hidden>
+      <span class="name">示例一杯</span>
+      <button class="key main" type="button" id="step">下一句</button>
+      <button class="key" type="button" id="play" aria-pressed="false">连续播放</button>
+      <button class="key" type="button" id="reset">全部重来</button>
+      <span class="muted" id="progress"></span>
+    </div>
+    <div class="row"><span class="name">操作</span>
+      <button class="key" type="button" data-act="scan">扫豆袋</button>
+      <button class="key" type="button" data-act="start">开始</button>
+      <button class="key" type="button" data-act="next">下一步</button>
+      <button class="key" type="button" data-act="cancel">取消</button>
+    </div>
+    <div class="row"><span class="name">尝起来</span>
+      <button class="key" type="button" data-taste="sour_weak">偏酸</button>
+      <button class="key" type="button" data-taste="balanced">均衡</button>
+      <button class="key" type="button" data-taste="bitter_astringent">偏苦</button>
+    </div>
+    <form class="row" id="talk">
+      <label class="name" for="words">说一句</label>
+      <input id="words" maxlength="200" autocomplete="off" placeholder="例如：总水量改成 240 克">
+      <button class="key" type="submit">说</button>
+    </form>
+  </div>
+  <div>
+    <h2>MiniCPM 改变了什么</h2>
+    <div class="card" id="now" aria-live="polite">
+      <span class="muted" id="now-who"></span>
+      <strong id="now-what"></strong>
+      <span class="muted" id="now-saw"></span>
+    </div>
+    <h3>这一杯的模型调用</h3>
+    <ol class="calls" id="calls" tabindex="0" aria-label="模型调用，最新的在前"></ol>
+  </div>
+</section>
+
+<section>
+  <h2>秤和这一杯</h2>
+  <div class="tiles">
+    <div class="card"><span class="muted">重量</span><b id="weight">–</b></div>
+    <div class="card"><span class="muted">流速</span><b id="flow">–</b></div>
+    <div class="card"><span class="muted">计时</span><b id="timer">–</b></div>
+    <div class="card"><span class="muted">秤的电量</span><b id="battery">–</b></div>
+  </div>
+  <div class="two">
+    <div class="card"><h3>豆子和配方</h3><dl id="bean"></dl></div>
+    <div class="card"><h3>上一杯教会了什么</h3><dl id="memory"></dl></div>
+  </div>
+  <div class="card" style="margin-top: 14px"><h3>教练说过的话</h3><ol class="said" id="said"></ol>
+    <p class="muted" style="margin: 8px 0 0">实机上由 VoxCPM2 合成的声音念出来，网页不出声。</p></div>
+</section>
+
+<section>
+  <h2>冲煮记忆</h2>
+  <p class="muted" id="history-note"></p>
+  <div id="charts"></div>
+  <div class="scroll"><table id="cups" hidden>
+    <thead><tr><th scope="col">什么时候</th><th scope="col">豆子</th><th scope="col">粉 / 水</th><th scope="col">用时</th><th scope="col">分数</th><th scope="col">口感</th><th scope="col">下一杯</th></tr></thead>
+    <tbody></tbody></table></div>
+  <h3 style="margin-top: 18px">审计记录</h3>
+  <ul id="audits"></ul>
+  <div class="card" id="audit" tabindex="-1" hidden></div>
+</section>
+
+<section>
+  <h2>火种计划 S2 提交材料</h2>
+  <p class="muted">四段文字都从示例回放和评测结果里算出来，已去掉 Key、邮箱和路径。</p>
+  <button class="key" type="button" id="export">生成</button>
+  <div id="fields" style="margin-top: 14px"></div>
+</section>
+<footer class="muted" id="safety"></footer>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {  // text only ever goes in as text
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(child => child !== null && child !== ""));
+  return node;
+};
+const svgEl = (tag, attrs, ...children) => {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+};
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const ROLES = {ocr: "认豆袋", vision: "看冲煮", bed: "看粉床", omni: "答提问", router: "听懂要求"};
+const TASTES = {sour_weak: "偏酸", balanced: "均衡", bitter_astringent: "偏苦"};
+const PHASES = {IDLE: "待机", BEAN_SCAN: "扫豆袋", PREP_DOSE: "称粉", BREWING: "冲煮", POST_BREW_REVIEW: "复盘"};
+let state = null, shownSvg = "", remembered = "", playing = false, busy = false, pressed = 0;
+
+async function ask(path, body) {
+  const reply = await fetch(path, body && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const answer = await reply.json();
+  if (!reply.ok) throw new Error(answer.error || `HTTP ${reply.status}`);
+  return answer;
+}
+
+function tell(text, bad = false) {
+  byId("message").textContent = text;
+  byId("message").classList.toggle("bad", bad);
+}
+
+async function act(action, extra = {}) {
+  if (busy) return null;
+  busy = true;
+  try {
+    const answer = await ask("/api/action", {action, ...extra});
+    tell("");
+    if (answer.did === "listen") byId("words").focus();
+    if (state.mode === "sandbox") render(await ask("/api/state"));
+    return answer.did;
+  } catch (error) {
+    playing = false;
+    tell(error.message, true);
+    return null;
+  } finally {
+    busy = false;
+  }
+}
+
+function pairs(list, rows) {
+  list.replaceChildren(...rows.filter(([, value]) => value).flatMap(([name, value]) => [el("dt", {textContent: name}), el("dd", {textContent: value})]));
+}
+
+function fill(list, items, empty) {
+  list.replaceChildren(...(items.length ? items : [el("li", {className: "muted", textContent: empty})]));
+}
+
+function callItem(call, provider) {
+  const offline = provider === "offline";
+  return el("li", {},
+    el("div", {className: "who"}, el("b", {textContent: call.model}), el("span", {textContent: ROLES[call.role] || call.role}),
+      el("span", {textContent: `${offline ? "模拟 " : ""}${call.latency_ms} ms`})),
+    el("div", {textContent: call.saw, className: call.error ? "error" : ""}),
+    call.changed ? el("div", {className: "changed", textContent: call.changed}) : null);
+}
+
+function render(next) {
+  state = next;
+  const s = state, sandbox = s.mode === "sandbox", brewing = s.phase === "BREWING";
+  byId("mode").textContent = sandbox ? "沙盒：秤和画面是合成的，固定规则代替 MiniCPM 作答" : s.provider === "none" ? "真实冲煮，没有接模型" : "真实冲煮";
+  if (s.svg !== shownSvg) {
+    shownSvg = s.svg;
+    byId("hud").src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s.svg);
+    byId("hud").alt = `松果 CAM 的屏幕，${PHASES[s.phase]}：${s.banner}`;
+  }
+  const zones = byId("zones"), key = JSON.stringify(s.buttons);
+  if (zones.dataset.key !== key) {  // left alone while nothing moves, so that a finger or the focus stays on its button
+    zones.dataset.key = key;
+    zones.replaceChildren(...s.buttons.map(b => {
+      const zone = el("button", {type: "button", title: `触摸区：${b.text}`, onclick: () => act("touch", {x: b.x + b.w / 2, y: b.y + b.h / 2})});
+      zone.setAttribute("aria-label", `屏幕上的“${b.text}”`);
+      Object.assign(zone.style, {left: `${b.x / 6.4}%`, top: `${b.y / 4.8}%`, width: `${b.w / 6.4}%`, height: `${b.h / 4.8}%`});
+      return zone;
+    }));
+  }
+
+  byId("demo").hidden = !sandbox;
+  if (sandbox) byId("progress").textContent = `第 ${s.demo.cup} 杯，${clock(s.demo.at_s)} / ${clock(s.demo.total_s)}`;
+  byId("play").textContent = playing ? "暂停" : "连续播放";
+  byId("play").setAttribute("aria-pressed", playing);
+  const off = {scan: brewing || s.provider === "none", start: brewing || s.phase === "POST_BREW_REVIEW", next: s.phase === "IDLE", cancel: s.phase === "IDLE"};
+  for (const button of document.querySelectorAll("[data-act]")) button.disabled = off[button.dataset.act];
+  for (const button of document.querySelectorAll("[data-taste]")) {
+    button.disabled = s.phase !== "POST_BREW_REVIEW";
+    button.classList.toggle("main", s.taste === button.dataset.taste);
+  }
+
+  const last = s.model_calls.find(call => call.changed);
+  byId("now").classList.toggle("act", s.eye_level === "act");
+  byId("now-who").textContent = last ? `${last.model} · ${ROLES[last.role] || last.role}` : `${PHASES[s.phase]}${s.eye ? " · " + s.eye : ""}`;
+  byId("now-what").textContent = last ? last.changed : "还没有";
+  byId("now-saw").textContent = last ? `依据：${last.saw}` : s.provider === "none" ? "只按秤和时间提醒。" : "模型的答案改变了教练的动作，才会出现在这里。";
+  fill(byId("calls"), s.model_calls.map(call => callItem(call, s.provider)), "这一杯还没有问过模型");
+  fill(byId("said"), s.cues.map(cue => el("li", {}, el("time", {textContent: cue.timer_ms === null ? "" : clock(cue.timer_ms / 1000)}), el("span", {textContent: cue.text}))), "还没开口");
+
+  const scale = s.scale;
+  byId("weight").textContent = scale.online ? `${scale.weight_g.toFixed(1)} 克` : "没有读数";
+  byId("flow").textContent = scale.online ? `${Math.max(0, scale.flow_gps).toFixed(1)} 克/秒` : "–";
+  byId("timer").textContent = scale.online ? clock(scale.timer_s) : "–";
+  byId("battery").textContent = scale.online && scale.battery_pct !== null ? `${scale.battery_pct}%` : "–";
+  const bean = s.bean || {}, plan = s.recipe;
+  pairs(byId("bean"), [["豆子", bean.name || "还没扫"], ["产地", bean.origin], ["处理法", bean.process], ["烘焙", bean.roast_date],
+    ["配方", `${plan.dose_g} 克粉，${plan.water_g.toFixed(0)} 克水，${plan.stages.length} 段`], ["水温", plan.temp_c]]);
+  const memory = s.memory;
+  pairs(byId("memory"), memory ? [["冲过", `${memory.cups} 杯`], ["上一杯", `${memory.last.score === null ? "没有分数" : memory.last.score + "/15"}${memory.last.taste_word ? "，" + memory.last.taste_word : ""}`],
+    ["最佳", memory.best && `${memory.best.score}/15，${memory.best.recipe.dose_g} 克粉，${memory.best.recipe.water_g.toFixed(0)} 克水`], ["这一杯", memory.cue]] : [["记录", bean.name ? "第一次冲这支豆子" : "认出豆子后才知道"]]);
+  byId("safety").textContent = `dry-run ${s.safety.dry_run ? "开着，不控制秤" : "关着，会控制秤"}。线上笔记${s.safety.sync_write ? "会写" : "不写"}。网页不能去皮，也不能停表。`;
+
+  const mark = `${s.phase}|${s.taste}|${sandbox ? s.demo.cup : ""}`;
+  if (mark !== remembered) {
+    remembered = mark;
+    history();
+  }
+}
+
+function chart(bean) {
+  const cups = bean.cups.filter(cup => cup.score !== null), W = 330, H = 150, left = 26, right = W - 30, top = 14, base = H - 24;
+  const x = i => cups.length === 1 ? (left + right) / 2 : left + 14 + (right - left - 14) * i / (cups.length - 1), y = score => base - (base - top) * score / 15;
+  const svg = svgEl("svg", {viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": `${bean.bean} 每一杯的分数，满分 15`});
+  for (const tick of [0, 5, 10, 15]) {
+    const name = svgEl("text", {x: left - 6, y: y(tick) + 4, "text-anchor": "end"});
+    name.textContent = tick;
+    svg.append(svgEl("line", {class: "grid", x1: left, x2: right + 10, y1: y(tick), y2: y(tick)}), name);
+  }
+  if (cups.length > 1) svg.append(svgEl("polyline", {points: cups.map((cup, i) => `${x(i)},${y(cup.score)}`).join(" ")}));
+  const tip = el("div", {className: "tip", hidden: true}), figure = el("figure", {className: "card"}, el("h3", {textContent: `${bean.bean}${bean.process ? " · " + bean.process : ""}`}), svg, tip);
+  cups.forEach((cup, i) => {
+    const text = `第 ${i + 1} 杯 ${cup.score} 分${cup.taste_word ? "，" + cup.taste_word : ""}`;
+    const spot = svgEl("g", {tabindex: 0, role: "img", "aria-label": `${text}。${cup.next_cup}`},
+      svgEl("circle", {class: "hit", cx: x(i), cy: y(cup.score), r: 14}), svgEl("circle", {class: "dot", cx: x(i), cy: y(cup.score), r: 5}));
+    const open = () => {
+      tip.replaceChildren(el("b", {textContent: text}), cup.next_cup);
+      tip.hidden = false;
+      const box = svg.getBoundingClientRect(), frame = figure.getBoundingClientRect(), half = tip.offsetWidth / 2;
+      tip.style.left = Math.min(frame.width - half, Math.max(half, box.left - frame.left + x(i) * box.width / W)) + "px";
+      tip.style.top = box.top - frame.top + (y(cup.score) - 12) * box.height / H + "px";
+    };
+    for (const kind of ["pointerenter", "focus"]) spot.addEventListener(kind, open);
+    for (const kind of ["pointerleave", "blur"]) spot.addEventListener(kind, () => { tip.hidden = true; });
+    svg.append(spot);
+    if (i === cups.length - 1) {
+      const label = svgEl("text", {class: "last", x: x(i) + 10, y: y(cup.score) - 8, "text-anchor": "middle"});
+      label.textContent = cup.score;
+      svg.append(label);
+    }
+  });
+  const under = svgEl("text", {x: (left + right) / 2, y: H - 4, "text-anchor": "middle"});
+  under.textContent = cups.length === 1 ? "第 1 杯" : `第 1 杯到第 ${cups.length} 杯`;
+  svg.append(under);
+  return figure;
+}
+
+async function history() {
+  let kept;
+  try {
+    kept = await ask("/api/history");
+  } catch (error) {
+    byId("history-note").textContent = error.message;
+    return;
+  }
+  byId("history-note").textContent = (kept.error ? `冲煮记忆${kept.error}。` : "") + (!kept.cups.length ? "冲完一杯，这里就会记下来。"
+    : state.mode === "sandbox" ? "沙盒里的合成记录，关掉就忘。同一支豆子再冲一杯，教练先说上次该改什么。" : "存在本机 runs/coach.sqlite3，不上传。");
+  byId("charts").replaceChildren(...kept.beans.filter(bean => bean.cups.some(cup => cup.score !== null)).map(chart));
+  byId("cups").hidden = !kept.cups.length;
+  byId("cups").tBodies[0].replaceChildren(...kept.cups.map(cup => el("tr", {},
+    el("td", {className: "num", textContent: new Date(cup.at_ms).toLocaleString("zh-CN", {month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"})}),
+    el("td", {textContent: cup.bean || "没扫豆袋"}), el("td", {className: "num", textContent: `${cup.dose_g} / ${cup.water_g} 克`}),
+    el("td", {className: "num", textContent: clock(cup.duration_ms / 1000)}), el("td", {className: "num", textContent: cup.score === null ? "–" : `${cup.score}/15`}),
+    el("td", {textContent: TASTES[cup.taste] || "没说"}), el("td", {textContent: cup.next_cup}))));
+  fill(byId("audits"), kept.audits.map(audit => el("li", {}, el("code", {textContent: audit.name}), el("span", {textContent: `${audit.bean || "没扫豆袋"}，${audit.score}/15，${audit.calls} 次模型调用`}),
+    el("button", {className: "key", type: "button", textContent: "看依据", onclick: () => inspect(audit.name)}))), "还没有冲完的一杯");
+}
+
+async function inspect(name) {
+  try {
+    const audit = await ask(`/api/history?audit=${encodeURIComponent(name)}`), box = byId("audit");
+    const changed = audit.model_calls.filter(call => call.changed);
+    box.replaceChildren(el("h3", {textContent: `${audit.name}：${audit.score}/15，${audit.next_cup}`}),
+      el("p", {className: "muted", textContent: `${audit.reasons.join("；") || "没有扣分"}。推迟注水 ${(audit.held_ms / 1000).toFixed(1)} 秒。${audit.model_calls.length} 次模型调用里，${changed.length} 次改变了教练的动作：`}),
+      el("ol", {className: "calls"}, ...changed.map(call => callItem(call, audit.provider))));
+    box.hidden = false;
+    box.focus();
+  } catch (error) {
+    tell(error.message, true);
+  }
+}
+
+async function copy(area) {
+  area.select();
+  try {
+    await navigator.clipboard.writeText(area.value);
+    return "已复制";
+  } catch {
+    return "已选中，按 Ctrl+C";  // not a secure page, for example over the local network
+  }
+}
+
+byId("export").addEventListener("click", async () => {
+  const button = byId("export");
+  button.disabled = true;
+  button.textContent = "正在回放示例";
+  try {
+    const found = await ask("/api/export-submission");
+    byId("fields").replaceChildren(...Object.entries(found.fields).map(([name, text], i) => {
+      const area = el("textarea", {readOnly: true, value: text, id: `field-${i}`});
+      const done = el("button", {className: "key", type: "button", textContent: "复制", onclick: async () => { done.textContent = await copy(area); }});
+      return el("div", {}, el("div", {className: "row"}, el("label", {htmlFor: area.id, textContent: `${name}（${found.asked[name]}）`}), done), area);
+    }), el("p", {className: "muted", textContent: `提交前还缺：${found.missing.join("；")}`}));
+  } catch (error) {
+    byId("fields").replaceChildren(el("p", {textContent: error.message}));
+  }
+  button.disabled = false;
+  button.textContent = "重新生成";
+});
+
+for (const button of document.querySelectorAll("[data-act]")) button.addEventListener("click", () => act(button.dataset.act));
+for (const button of document.querySelectorAll("[data-taste]")) button.addEventListener("click", () => act("taste", {verdict: button.dataset.taste}));
+byId("talk").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (await act("voice_text", {text: byId("words").value}) !== null) byId("words").value = "";
+});
+byId("hud").addEventListener("pointerdown", () => { pressed = performance.now(); });
+byId("hud").addEventListener("click", event => {
+  const box = byId("hud").getBoundingClientRect();
+  act("touch", {x: Math.min(639, (event.clientX - box.left) / box.width * 640), y: Math.min(479, (event.clientY - box.top) / box.height * 480), long: performance.now() - pressed > 800});
+});
+byId("step").addEventListener("click", async () => {
+  if (await act("run_demo_step") === "cup_done") tell("这一杯记下了。同一支豆子再冲一次，看教练先说什么。");
+});
+byId("reset").addEventListener("click", () => { playing = false; act("reset_sandbox"); });
+byId("play").addEventListener("click", async () => {
+  playing = !playing;
+  while (playing) {
+    const did = await act("run_demo_step");
+    if (did === "cup_done") {
+      playing = false;
+      tell("这一杯记下了。同一支豆子再冲一次，看教练先说什么。");
+    }
+    if (playing) await new Promise(done => setTimeout(done, 1500));
+  }
+  render(state);
+});
+
+function online(ok) {
+  byId("link").classList.toggle("off", !ok);
+  byId("link").textContent = ok ? "已连接" : "连不上，正在重试";
+}
+async function poll() {
+  try {
+    render(await ask("/api/state"));
+    online(true);
+  } catch {
+    online(false);
+  }
+}
+function listen() {
+  const events = new EventSource("/api/events");
+  let timer = 0;
+  events.onmessage = event => { render(JSON.parse(event.data)); online(true); };
+  events.onerror = () => {
+    online(false);
+    if (events.readyState === EventSource.CLOSED && !timer) timer = setInterval(poll, 1000);  // refused: too many pages are open
+  };
+}
+listen();
+</script>
+</body>
+</html>

@@ -10,11 +10,11 @@ import base64
 import html
 import os
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from ..models import BeanCard, BedReport, FramePacket, Phase, Recipe
+from ..models import TASTE_WORDS, BeanCard, BedReport, FramePacket, Phase, Recipe
 from .pixels import Raster, read_ppm, rgb, text_width
 
 WIDTH, HEIGHT = 640, 480
@@ -60,6 +60,18 @@ class Picture:
     raster: Raster
 
 
+@dataclass(frozen=True)
+class TouchButton:
+    """Drawn and hit-tested from this one record, so what a finger sees is what a finger gets."""
+
+    action: str  # what `CoachEngine.on_touch` understands, or "listen"
+    text: str
+    x: int
+    y: int
+    w: int
+    h: int
+
+
 Op = Box | Label | Picture
 Measure = Callable[[str, int, bool], float]
 
@@ -88,6 +100,42 @@ class HudView:
     photo: FramePacket | None = None
     scores: tuple[int, int, int] | None = None
     bed: BedReport | None = None
+    buttons: tuple[TouchButton, ...] = ()
+    taste: str = ""  # the verdict given for this cup, which lights its button
+    history: str = ""  # what the last cup of this bean taught
+    eye: str = ""  # what the camera is doing for this brew, in 4 or 5 characters
+    eye_level: str = "off"  # ok | act | off
+    credit: str = ""  # which model decided something, and what
+
+
+# --- touch -------------------------------------------------------------------------------------
+
+# 13 px are one millimetre here. A wet finger misses by a few, so a button also answers to touches this far outside its edge.
+SLACK_X, SLACK_Y = 24, 12
+
+
+def _row(actions: list[tuple[str, str]], x: int, y: int, w: int, h: int, gap: int = 16) -> tuple[TouchButton, ...]:
+    each = (w - gap * (len(actions) - 1)) // len(actions)
+    return tuple(TouchButton(action, text, x + i * (each + gap), y, each, h) for i, (action, text) in enumerate(actions))
+
+
+def touch_buttons(phase: Phase, *, can_scan: bool = True, can_listen: bool = False) -> tuple[TouchButton, ...]:
+    """What can be pressed in this phase. None while water runs: a splash must not steer a brew."""
+    if phase is Phase.IDLE:
+        return _row([("start", "开始"), *[("scan", "扫豆袋")] * can_scan, *[("listen", "问教练")] * can_listen], 24, 268, 592, 68)
+    if phase is Phase.BEAN_SCAN:
+        return _row([("scan", "重扫"), ("start", "开始")], 392, 268, 224, 68)
+    if phase is Phase.PREP_DOSE:
+        return _row([*[("scan", "重扫")] * can_scan, ("start", "开始")], 384, 144, 232, 60)
+    if phase is Phase.POST_BREW_REVIEW:
+        return _row([(f"taste:{verdict}", word) for verdict, word in TASTE_WORDS.items()], 24, 150, 592, 126)
+    return ()
+
+
+def button_at(buttons: tuple[TouchButton, ...], x: int, y: int) -> TouchButton | None:
+    """The nearest button whose edge is within reach."""
+    near = [b for b in buttons if b.x - SLACK_X <= x < b.x + b.w + SLACK_X and b.y - SLACK_Y <= y < b.y + b.h + SLACK_Y]
+    return min(near, key=lambda b: abs(2 * x - 2 * b.x - b.w), default=None)
 
 
 # --- layout ------------------------------------------------------------------------------------
@@ -176,6 +224,19 @@ def _banner(view: HudView, measure: Measure) -> list[Op]:
     return ops + [Label(320, top + i * (size + 8), line, size, ink, "middle", True) for i, line in enumerate(lines)]
 
 
+def _button(button: TouchButton, on: bool) -> list[Op]:
+    """Filled when it is the main thing to press or the choice already made, outlined otherwise."""
+    b, size = button, 48 if button.h > 100 else 32
+    middle = b.x + b.w // 2, b.y + (b.h - size) // 2
+    if on:
+        return [Box(b.x, b.y, b.w, b.h, GREEN, 16), Label(*middle, b.text, size, WHITE, "middle", True)]
+    return [Box(b.x, b.y, b.w, b.h, OLIVE, 16), Box(b.x + 3, b.y + 3, b.w - 6, b.h - 6, CARD, 13), Label(*middle, b.text, size, INK, "middle", True)]
+
+
+def _credit(view: HudView, x: int, y: int, width: int, measure: Measure) -> list[Op]:
+    return [Label(x, y, *fit(view.credit, width, (24,), measure=measure), MUTED)] if view.credit else []
+
+
 def recipe_line(recipe: Recipe) -> str:
     return f"{recipe.dose_g:g} g · {recipe.water_g:g} g · 1:{recipe.ratio:.3g} · {recipe.temp_c}"
 
@@ -183,31 +244,35 @@ def recipe_line(recipe: Recipe) -> str:
 def _idle(view: HudView, measure: Measure) -> list[Op]:
     bean = view.bean or BeanCard(name="还没选豆子")
     name = wrap(bean.name, 544, 48, 2, bold=True, measure=measure)
-    ops = _header("分杯教练", view.status) + [Box(24, 76, 592, 252, CARD, 20)]
-    ops += [Label(48, 96 + 56 * i, line, 48, INK, bold=True) for i, line in enumerate(name)]
-    y = 104 + 56 * len(name)
-    for text, size, color in ((" · ".join(filter(None, (bean.origin, bean.process))), 32, OLIVE), (bean.freshness, 24, MUTED)):
-        if text and y < 250:
+    ops = _header("分杯教练", view.status) + [Box(24, 68, 592, 188, CARD, 20)]
+    ops += [Label(48, 76 + 52 * i, line, 48, INK, bold=True) for i, line in enumerate(name)]
+    y = 76 + 52 * len(name)
+    # The last cup's lesson takes the place of the freshness label: it is the line that changes what the hands do next.
+    for text, size, color in ((" · ".join(filter(None, (bean.origin, bean.process))), 32, OLIVE), (view.history or bean.freshness, 24, AMBER if view.history else MUTED)):
+        if text and y + size <= 212:
             ops.append(Label(48, y, *fit(text, 544, (size, 24), measure=measure), color))
-            y += size + 12
+            y += size + 8
     if view.recipe:
-        ops += [Box(48, 268, 544, 2, LINE), Label(48, 282, *fit(recipe_line(view.recipe), 544, (32, 24), measure=measure), GREEN)]
+        ops += [Box(48, 213, 544, 2, LINE), Label(48, 219, *fit(recipe_line(view.recipe), 544, (32, 24), measure=measure), GREEN)]
     return ops
 
 
 def _bean_scan(view: HudView, measure: Measure) -> list[Op]:
-    ops = _header("扫豆袋", view.status) + [Box(24, 72, 352, 264, LINE, 12)]
+    ops = _header("扫豆袋", view.status) + [Box(24, 72, 352, 224 if view.credit else 264, LINE, 12)]
     if view.photo and (raster := photo_raster(view.photo)):
         ops.append(Picture(24, 72, 352, 264, raster))
-    for x, y in ((32, 80), (328, 80), (32, 288), (328, 288)):  # corner guides
-        ops += [Box(x, y if y < 200 else y + 34, 40, 6, AMBER), Box(x if x < 200 else x + 34, y, 6, 40, AMBER)]
+    if view.credit:  # read: nothing left to aim at
+        ops += [Box(24, 296, 352, 40, CARD), *_credit(view, 36, 304, 328, measure)]
+    else:
+        for x, y in ((32, 80), (328, 80), (32, 288), (328, 288)):  # corner guides
+            ops += [Box(x, y if y < 200 else y + 34, 40, 6, AMBER), Box(x if x < 200 else x + 34, y, 6, 40, AMBER)]
     bean, y = view.bean, 76
     if bean and bean.name:
         for line in wrap(bean.name, 224, 32, 3, bold=True, measure=measure):
             ops.append(Label(392, y, line, 32, INK, bold=True))
             y += 40
         for text in (bean.origin, bean.process, bean.roast_date and f"烘焙 {bean.roast_date[5:]}"):
-            if text and y < 300:
+            if text and y <= 230:
                 ops.append(Label(392, y + 8, *fit(text, 224, (24,), measure=measure), OLIVE))
                 y += 34
     return ops
@@ -225,7 +290,11 @@ def _prep_dose(view: HudView, measure: Measure) -> list[Op]:
     if recipe:
         ops += [Label(616, 88, f"{recipe.water_g:g} g 水", 48, INK, "end"),
                 Label(24, 270, *fit(f"1:{recipe.ratio:.3g} · {recipe.temp_c} · {len(recipe.stages)} 段 · {recipe.grind}", 592, (32, 24), measure=measure), OLIVE)]
-    return ops
+    return ops + _credit(view, 24, 312, 592, measure)
+
+
+EYE = Box(304, 12, 184, 48, GREEN, 12)  # between the stage and the clock, the only free place that is always in the picture
+EYE_COLORS = {"ok": GREEN, "act": RED, "off": MUTED}
 
 
 def _brewing(view: HudView, measure: Measure) -> list[Op]:
@@ -235,6 +304,8 @@ def _brewing(view: HudView, measure: Measure) -> list[Op]:
     weight = max(view.weight_g or 0.0, 0.0)
     ops: list[Op] = [Label(24, 12, stage.label if stage.label == "闷蒸" else f"第 {view.stage + 1}/{len(stages)} 段", 48, INK, bold=True),
                      Label(616, 12, clock(view.timer_s), 48, INK, "end", True)]
+    if view.eye:
+        ops += [replace(EYE, color=EYE_COLORS[view.eye_level]), Label(EYE.x + EYE.w // 2, EYE.y + 8, view.eye, 32, WHITE, "middle", True)]
     if view.state == "rest":
         number, unit, note = f"{view.wait_s:.0f}", "秒后注水", f"到 {stage.target_g:.0f} g"
     elif view.state == "hold":
@@ -264,7 +335,7 @@ def _brewing(view: HudView, measure: Measure) -> list[Op]:
             Box(low, 287, high - low, 18, SAGE),
             Box(track_x - 4 + round(track_w * flow / FLOW_MAX), 272, 8, 48, RED if fast else GREEN, 4),
             Label(550, 272, f"{max(view.flow_gps, 0.0):.1f}", 48, RED if fast else INK, "end", True), Label(562, 292, "g/s", 24, MUTED)]
-    return ops
+    return ops + _credit(view, 24, 246, 592, measure)
 
 
 WORDS = {"flat": "粉床平整", "tilted": "粉床偏斜", "crater": "粉床有坑", "low": "挂壁少", "medium": "挂壁中等",
@@ -277,19 +348,18 @@ def bed_line(bed: BedReport) -> str:
 
 def _review(view: HudView, measure: Measure) -> list[Op]:
     ops = _header("复盘", f"{max(view.weight_g or 0.0, 0.0):.0f} g · {clock(view.timer_s)}")
-    for row, (name, score) in enumerate(zip(("闷蒸", "稳流", "收尾"), view.scores or (0, 0, 0))):
-        y = 80 + row * 66
-        ops.append(Label(24, y, name, 48, INK))
+    for column, (name, score) in enumerate(zip(("闷蒸", "稳流", "收尾"), view.scores or (0, 0, 0))):  # above the button of the same width
+        x = 24 + column * 202
+        ops += [Label(x, 76, name, 32, INK), Label(x + 186, 66, str(score) if score else "–", 48, INK, "end", True)]
         color = {1: RED, 2: AMBER}.get(score, GREEN)
         for i in range(5):
             if i < score:
-                ops.append(Box(152 + i * 72, y + 12, 64, 24, color, 6))
+                ops.append(Box(x + i * 38, 118, 34, 18, color, 5))
             else:
-                ops += [Box(152 + i * 72, y + 12, 64, 24, MUTED, 6), Box(153 + i * 72, y + 13, 62, 22, LINE, 5)]
-        ops.append(Label(616, y, str(score) if score else "–", 48, INK, "end", True))
+                ops += [Box(x + i * 38, 118, 34, 18, MUTED, 5), Box(x + 1 + i * 38, 119, 32, 16, LINE, 4)]
     if view.bed and bed_line(view.bed):
         ops.append(Label(24, 290, *fit(bed_line(view.bed), 592, (32, 24), measure=measure), OLIVE))
-    return ops
+    return ops + _credit(view, 24, 322, 592, measure)
 
 
 def layout(view: HudView, *, measure: Measure | None = None) -> list[Op]:
@@ -298,7 +368,9 @@ def layout(view: HudView, *, measure: Measure | None = None) -> list[Op]:
     measure = measure or default_measure()
     screen = {Phase.IDLE: _idle, Phase.BEAN_SCAN: _bean_scan, Phase.PREP_DOSE: _prep_dose, Phase.BREWING: _brewing,
               Phase.POST_BREW_REVIEW: _review}[view.phase]
-    return [Box(0, 0, WIDTH, HEIGHT, PAPER)] + screen(view, measure) + _banner(view, measure)
+    pressed = f"taste:{view.taste}" if view.phase is Phase.POST_BREW_REVIEW else "start"
+    touch = [op for button in view.buttons for op in _button(button, button.action == pressed)]
+    return [Box(0, 0, WIDTH, HEIGHT, PAPER)] + screen(view, measure) + touch + _banner(view, measure)
 
 
 @lru_cache(2)  # the same picture stays the same object, so an unchanged screen compares equal

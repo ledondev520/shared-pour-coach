@@ -15,7 +15,7 @@ from statistics import fmean as mean
 from ..hal.camera import CRATER, FOG, RINGS, SCENE_H, SCENE_W, SECTORS, region_map
 from ..hal.pixels import read_ppm
 from ..models import Action, BeanCard, BedReport, BrewObservation, FramePacket, TasteNote
-from . import Answer, Provider, ProviderError, parse
+from . import MODELS, Answer, Provider, ProviderError, parse
 
 SAMPLES = 24  # pixels per region
 _CN = {c: i for i, c in enumerate("零一二三四五六七八九")} | {"两": 2, "〇": 0}
@@ -47,6 +47,9 @@ class OfflineProvider(Provider):
     models = {role: "offline-rules" for role in ("ocr", "vision", "bed", "omni", "router")}
     # Simulated. OCR and vision follow a community measurement of MAP from a real PineaCAM; the rest are guesses.
     latency_ms = {"ocr": 1050, "vision": 950, "bed": 1500, "omni": 1500, "router": 1000}
+
+    def credit(self, role: str) -> str:
+        return f"离线代 {MODELS[role]}"  # never pass the rules off as the model they stand in for
 
     def scan_bean(self, frame: FramePacket) -> BeanCard:
         """Field extraction only: the glyphs were never recognised, the transcript came with the frame."""

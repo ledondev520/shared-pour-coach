@@ -112,6 +112,9 @@ class BedReport:
     confidence: float = 0.0
 
 
+TASTE_WORDS = {"sour_weak": "偏酸", "balanced": "均衡", "bitter_astringent": "偏苦"}  # shared-pour's verdicts, as the buttons say them
+
+
 @dataclass(frozen=True)
 class TasteNote:
     verdict: str = ""  # "" | sour_weak | balanced | bitter_astringent (shared-pour's own values)

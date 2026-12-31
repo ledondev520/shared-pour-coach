@@ -158,15 +158,20 @@ class Speaker:
             self._log(f"[语音合成不可用] {e}")
         return None
 
+    def fetch(self, text: str, level: str = "info") -> bool:
+        """Whether the sentence is in the cache, after asking for it if it was not."""
+        path = self.path(text, level)
+        if not path.exists() and (sound := self._synthesize(text, level)):
+            self._write(path, sound)
+        return path.exists()
+
     def prewarm(self, lines: list[tuple[str, str]]) -> None:
         """Fetch fixed (text, level) sentences in the background, so that they play without delay in a brew."""
         def work() -> None:
             for text, level in lines:
-                path = self.path(text, level)
                 if self._stop.is_set() or time.monotonic() < self._mute_until:
                     return
-                if not path.exists() and (sound := self._synthesize(text, level)):
-                    self._write(path, sound)
+                self.fetch(text, level)
             files = sorted(self.folder.glob("*.wav"), key=lambda p: p.stat().st_mtime, reverse=True)
             for old in files[CACHE_MAX:]:
                 old.unlink(missing_ok=True)

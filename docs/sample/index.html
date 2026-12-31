@@ -29,6 +29,7 @@ section { padding: 32px 0 8px; }
 code { font: 0.92em var(--mono); overflow-wrap: anywhere; }
 a { color: var(--green); }
 :focus-visible { outline: 3px solid var(--scale); outline-offset: 2px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-weight: 600; }
 .limits { margin: 20px 0 0; padding: 4px 0 4px 20px; border-left: 4px solid var(--amber); }
 .limits p:last-child { margin: 0; color: var(--muted); }
 
@@ -79,6 +80,13 @@ time { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400
 .warn { align-self: center; padding: 0 6px; border: 1.5px solid var(--amber); border-radius: 4px; font-size: 12px; font-weight: 400; }
 .diff-dot { align-self: center; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: var(--muted); font-size: 11px; font-weight: 400; }
 
+.gallery { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.gallery figure { margin: 0; }
+.gallery svg { display: block; width: 100%; height: auto; border: 6px solid var(--ink); border-radius: 12px; background: var(--ink); }
+.gallery .zone { fill: none; stroke: var(--amber); stroke-width: 3; stroke-dasharray: 9 6; }
+.gallery figcaption { padding: 8px 2px 0; font-size: 14px; color: var(--muted); }
+.gallery figcaption strong { display: block; color: var(--ink); font-size: 15px; }
+
 .scroll { overflow-x: auto; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
 .plot { position: relative; min-width: 760px; }
@@ -125,6 +133,13 @@ tbody th { font-weight: 600; }
 .models { min-width: 820px; }
 .models td:nth-child(2) { white-space: nowrap; }
 .wide { min-width: 820px; }
+.matrix { margin-bottom: 20px; font-size: 14px; }
+.matrix th:first-child { width: 24%; }
+.matrix td:nth-child(3) { width: 22%; }
+.matrix td:nth-child(4) { width: 20%; }
+.matrix q { font-size: 13px; font-weight: 400; color: var(--muted); }
+.proof { display: inline-block; padding: 0 7px; border: 1.5px solid var(--sage); border-radius: 4px; background: var(--card); font-size: 12px; white-space: nowrap; }
+.proof.todo { border-color: var(--amber); }
 .skills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 20px; padding: 0; list-style: none; }
 .skills li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid var(--line);
   border-radius: 6px; background: var(--card); font-size: 14px; }
@@ -185,7 +200,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <header>
   <h1>分杯教练离线演示</h1>
   <p>一杯手冲，从扫豆袋到下一杯怎么改。点任意一句提示，看那一刻的屏幕、秤和画面。</p>
-  <aside class="limits">
+  <nav aria-label="本页内容"><a href="#s2">对照赛事要求</a><a href="#gallery">五个触屏界面</a><a href="#benchmark">评测</a><a href="#check">自己跑一遍</a></nav>
+  <aside class="limits" id="limits">
     <p>秤的数据和画面都是合成的，MiniCPM 的位置由一套固定规则代答，延迟也是模拟值。这一页能证明教练的流程：什么时候看画面，信不信看到的，该不该开口。真实 MiniCPM 认得准不准、在松果 CAM 上跑得顺不顺，要等真机测过才知道。</p>
     <p lang="en">Offline harness only: the scale data and pictures are synthetic, and fixed rules answer in MiniCPM's place. No live model and no PineaCAM hardware was involved.</p>
   </aside>
@@ -220,6 +236,11 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="32" y="288" width="6" height="40" rx="0" fill="#9e5c16"/>
 <rect x="328" y="322" width="40" height="6" rx="0" fill="#9e5c16"/>
 <rect x="362" y="288" width="6" height="40" rx="0" fill="#9e5c16"/>
+<rect x="392" y="268" width="104" height="68" rx="16" fill="#4a5144"/>
+<rect x="395" y="271" width="98" height="62" rx="13" fill="#fffef9"/>
+<text x="444" y="313.52" font-size="32" fill="#292e25" text-anchor="middle" font-weight="700">重扫</text>
+<rect x="512" y="268" width="104" height="68" rx="16" fill="#385b43"/>
+<text x="564" y="313.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">开始</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">把豆袋正面放进框里</text>
 </svg></div>
@@ -237,6 +258,11 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="32" y="288" width="6" height="40" rx="0" fill="#9e5c16"/>
 <rect x="328" y="322" width="40" height="6" rx="0" fill="#9e5c16"/>
 <rect x="362" y="288" width="6" height="40" rx="0" fill="#9e5c16"/>
+<rect x="392" y="268" width="104" height="68" rx="16" fill="#4a5144"/>
+<rect x="395" y="271" width="98" height="62" rx="13" fill="#fffef9"/>
+<text x="444" y="313.52" font-size="32" fill="#292e25" text-anchor="middle" font-weight="700">重扫</text>
+<rect x="512" y="268" width="104" height="68" rx="16" fill="#385b43"/>
+<text x="564" y="313.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">开始</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#9e5c16"/>
 <text x="320" y="431.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">没看清，靠近一点再试</text>
 </svg></div>
@@ -244,20 +270,19 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">扫豆袋</text>
 <text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">秤在线 80%</text>
-<rect x="24" y="72" width="352" height="264" rx="12" fill="#dbddd2"/>
+<rect x="24" y="72" width="352" height="224" rx="12" fill="#dbddd2"/>
 <image x="24" y="72" width="352" height="264" preserveAspectRatio="none" href="data:image/png;base64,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"/>
-<rect x="32" y="80" width="40" height="6" rx="0" fill="#9e5c16"/>
-<rect x="32" y="80" width="6" height="40" rx="0" fill="#9e5c16"/>
-<rect x="328" y="80" width="40" height="6" rx="0" fill="#9e5c16"/>
-<rect x="362" y="80" width="6" height="40" rx="0" fill="#9e5c16"/>
-<rect x="32" y="322" width="40" height="6" rx="0" fill="#9e5c16"/>
-<rect x="32" y="288" width="6" height="40" rx="0" fill="#9e5c16"/>
-<rect x="328" y="322" width="40" height="6" rx="0" fill="#9e5c16"/>
-<rect x="362" y="288" width="6" height="40" rx="0" fill="#9e5c16"/>
+<rect x="24" y="296" width="352" height="40" rx="0" fill="#fffef9"/>
+<text x="36" y="324.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-OCR-1.0</text>
 <text x="392" y="103.52" font-size="32" fill="#292e25" text-anchor="start" font-weight="700">古吉 罕贝拉</text>
 <text x="392" y="144.64" font-size="24" fill="#4a5144" text-anchor="start">埃塞俄比亚 古吉</text>
 <text x="392" y="178.64" font-size="24" fill="#4a5144" text-anchor="start">日晒</text>
 <text x="392" y="212.64" font-size="24" fill="#4a5144" text-anchor="start">烘焙 12-18</text>
+<rect x="392" y="268" width="104" height="68" rx="16" fill="#4a5144"/>
+<rect x="395" y="271" width="98" height="62" rx="13" fill="#fffef9"/>
+<text x="444" y="313.52" font-size="32" fill="#292e25" text-anchor="middle" font-weight="700">重扫</text>
+<rect x="512" y="268" width="104" height="68" rx="16" fill="#385b43"/>
+<text x="564" y="313.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">开始</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="431.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">认出来了，水温 90 度</text>
 </svg></div>
@@ -272,6 +297,12 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="24" y="216" width="592" height="24" rx="12" fill="#385b43"/>
 <text x="616" y="129.28" font-size="48" fill="#292e25" text-anchor="end">243.2 g 水</text>
 <text x="24" y="297.52" font-size="32" fill="#4a5144" text-anchor="start">1:16 · 90°C · 3 段 · 中细</text>
+<text x="24" y="332.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-OCR-1.0 · 按处理法选配方</text>
+<rect x="384" y="144" width="108" height="60" rx="16" fill="#4a5144"/>
+<rect x="387" y="147" width="102" height="54" rx="13" fill="#fffef9"/>
+<text x="438" y="185.52" font-size="32" fill="#292e25" text-anchor="middle" font-weight="700">重扫</text>
+<rect x="508" y="144" width="108" height="60" rx="16" fill="#385b43"/>
+<text x="562" y="185.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">开始</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="431.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">粉 15.2 克，水 243 克</text>
 </svg></div>
@@ -279,6 +310,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">闷蒸</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0:01</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#62665a"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">仅按秤走</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">4</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">/ 38 g</text>
 <rect x="24" y="212" width="592" height="24" rx="12" fill="#62665a"/>
@@ -300,6 +333,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">闷蒸</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0:07</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#385b43"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">视觉正常</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">30</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">/ 38 g</text>
 <rect x="24" y="212" width="592" height="24" rx="12" fill="#62665a"/>
@@ -314,6 +349,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="237" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4.2</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 1 秒前看过画面</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">快到了，准备收水</text>
 </svg></div>
@@ -321,6 +357,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 2/3 段</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0:14</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#385b43"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">视觉正常</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">16</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">秒后注水</text>
 <text x="616" y="115.52" font-size="32" fill="#4a5144" text-anchor="end">到 141 g</text>
@@ -337,6 +375,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="116" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.0</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 8 秒前看过画面</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="431.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">鼓泡很足，豆子新鲜。</text>
 </svg></div>
@@ -344,6 +383,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 2/3 段</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0:28</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#385b43"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">视觉正常</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">2</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">秒后注水</text>
 <text x="616" y="115.52" font-size="32" fill="#4a5144" text-anchor="end">到 141 g</text>
@@ -360,6 +401,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="116" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.0</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 1 秒前看过画面</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="431.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">第 2 段，注到 141 克</text>
 </svg></div>
@@ -367,6 +409,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 2/3 段</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0:38</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#a1462e"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">冲壁纠偏</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">74</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">/ 141 g</text>
 <rect x="24" y="212" width="592" height="24" rx="12" fill="#62665a"/>
@@ -382,6 +426,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="247" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4.5</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 看到冲壁，叫你收回</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#9e5c16"/>
 <text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">水流偏外，收回中心</text>
 </svg></div>
@@ -389,6 +434,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 2/3 段</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0:51</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#385b43"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">视觉正常</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">132</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">/ 141 g</text>
 <rect x="24" y="212" width="592" height="24" rx="12" fill="#62665a"/>
@@ -404,6 +451,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="248" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4.5</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 1 秒前看过画面</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">快到了，准备收水</text>
 </svg></div>
@@ -411,6 +459,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 3/3 段</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">1:01</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#385b43"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">视觉正常</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">14</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">秒后注水</text>
 <text x="616" y="115.52" font-size="32" fill="#4a5144" text-anchor="end">到 220 g</text>
@@ -428,6 +478,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="116" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.0</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 4 秒前看过画面</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">好，总水量 220 克</text>
 </svg></div>
@@ -435,6 +486,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 3/3 段</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">1:13</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#a1462e"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">高液面停</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">141</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">g</text>
 <text x="616" y="115.52" font-size="32" fill="#4a5144" text-anchor="end">到 220 g</text>
@@ -454,6 +507,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="116" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.0</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 液面高，推迟 1 秒</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#9e5c16"/>
 <text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">液面还高，先等等</text>
 </svg></div>
@@ -461,6 +515,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 3/3 段</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">1:22</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#385b43"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">视觉正常</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">2</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">秒后注水</text>
 <text x="616" y="115.52" font-size="32" fill="#4a5144" text-anchor="end">到 220 g</text>
@@ -478,6 +534,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="185" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">2.4</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 1 秒前看过画面</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="431.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">第 3 段，注到 220 克</text>
 </svg></div>
@@ -485,6 +542,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 3/3 段</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">1:37</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#385b43"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">视觉正常</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">211</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">/ 220 g</text>
 <rect x="24" y="212" width="592" height="24" rx="12" fill="#62665a"/>
@@ -501,6 +560,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="246" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4.5</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 4 秒前看过画面</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">快到了，准备收水</text>
 </svg></div>
@@ -508,6 +568,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 3/3 段</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">1:41</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#385b43"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">视觉正常</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">221</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">g</text>
 <text x="616" y="115.52" font-size="32" fill="#4a5144" text-anchor="end">等滴滤</text>
@@ -525,6 +587,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="118" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.1</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 3 秒前看过画面</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">水注完了，等它滴完</text>
 </svg></div>
@@ -532,6 +595,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 3/3 段</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">2:11</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#385b43"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">视觉正常</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">221</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">g</text>
 <text x="616" y="115.52" font-size="32" fill="#4a5144" text-anchor="end">等滴滤</text>
@@ -549,6 +614,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="117" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.0</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 1 秒前看过画面</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">滴完了，拿起滤杯</text>
 </svg></div>
@@ -556,28 +622,37 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">复盘</text>
 <text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">221 g · 2:17</text>
-<text x="24" y="121.28" font-size="48" fill="#292e25" text-anchor="start">闷蒸</text>
-<rect x="152" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="224" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="296" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="368" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="440" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<text x="616" y="121.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">5</text>
-<text x="24" y="187.28" font-size="48" fill="#292e25" text-anchor="start">稳流</text>
-<rect x="152" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="224" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="296" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="368" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="440" y="158" width="64" height="24" rx="6" fill="#62665a"/>
-<rect x="441" y="159" width="62" height="22" rx="5" fill="#dbddd2"/>
-<text x="616" y="187.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
-<text x="24" y="253.28" font-size="48" fill="#292e25" text-anchor="start">收尾</text>
-<rect x="152" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="224" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="296" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="368" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="440" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<text x="616" y="253.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">5</text>
+<text x="24" y="103.52" font-size="32" fill="#292e25" text-anchor="start">闷蒸</text>
+<text x="210" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">5</text>
+<rect x="24" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="62" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="100" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="138" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="176" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<text x="226" y="103.52" font-size="32" fill="#292e25" text-anchor="start">稳流</text>
+<text x="412" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
+<rect x="226" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="264" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="302" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="340" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="378" y="118" width="34" height="18" rx="5" fill="#62665a"/>
+<rect x="379" y="119" width="32" height="16" rx="4" fill="#dbddd2"/>
+<text x="428" y="103.52" font-size="32" fill="#292e25" text-anchor="start">收尾</text>
+<text x="614" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">5</text>
+<rect x="428" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="466" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="504" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="542" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="580" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="24" y="150" width="186" height="126" rx="16" fill="#4a5144"/>
+<rect x="27" y="153" width="180" height="120" rx="13" fill="#fffef9"/>
+<text x="117" y="230.28" font-size="48" fill="#292e25" text-anchor="middle" font-weight="700">偏酸</text>
+<rect x="226" y="150" width="186" height="126" rx="16" fill="#4a5144"/>
+<rect x="229" y="153" width="180" height="120" rx="13" fill="#fffef9"/>
+<text x="319" y="230.28" font-size="48" fill="#292e25" text-anchor="middle" font-weight="700">均衡</text>
+<rect x="428" y="150" width="186" height="126" rx="16" fill="#4a5144"/>
+<rect x="431" y="153" width="180" height="120" rx="13" fill="#fffef9"/>
+<text x="521" y="230.28" font-size="48" fill="#292e25" text-anchor="middle" font-weight="700">偏苦</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="431.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">冲完了，把滤杯给镜头看看</text>
 </svg></div>
@@ -585,30 +660,40 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">复盘</text>
 <text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">221 g · 2:17</text>
-<text x="24" y="121.28" font-size="48" fill="#292e25" text-anchor="start">闷蒸</text>
-<rect x="152" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="224" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="296" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="368" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="440" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<text x="616" y="121.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">5</text>
-<text x="24" y="187.28" font-size="48" fill="#292e25" text-anchor="start">稳流</text>
-<rect x="152" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="224" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="296" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="368" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="440" y="158" width="64" height="24" rx="6" fill="#62665a"/>
-<rect x="441" y="159" width="62" height="22" rx="5" fill="#dbddd2"/>
-<text x="616" y="187.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
-<text x="24" y="253.28" font-size="48" fill="#292e25" text-anchor="start">收尾</text>
-<rect x="152" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="224" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="296" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="368" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="440" y="224" width="64" height="24" rx="6" fill="#62665a"/>
-<rect x="441" y="225" width="62" height="22" rx="5" fill="#dbddd2"/>
-<text x="616" y="253.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
+<text x="24" y="103.52" font-size="32" fill="#292e25" text-anchor="start">闷蒸</text>
+<text x="210" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">5</text>
+<rect x="24" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="62" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="100" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="138" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="176" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<text x="226" y="103.52" font-size="32" fill="#292e25" text-anchor="start">稳流</text>
+<text x="412" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
+<rect x="226" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="264" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="302" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="340" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="378" y="118" width="34" height="18" rx="5" fill="#62665a"/>
+<rect x="379" y="119" width="32" height="16" rx="4" fill="#dbddd2"/>
+<text x="428" y="103.52" font-size="32" fill="#292e25" text-anchor="start">收尾</text>
+<text x="614" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
+<rect x="428" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="466" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="504" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="542" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="580" y="118" width="34" height="18" rx="5" fill="#62665a"/>
+<rect x="581" y="119" width="32" height="16" rx="4" fill="#dbddd2"/>
 <text x="24" y="317.52" font-size="32" fill="#4a5144" text-anchor="start">粉床偏斜 · 挂壁少 · 细粉正常</text>
+<text x="24" y="342.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-35B-A3B · 看过粉床</text>
+<rect x="24" y="150" width="186" height="126" rx="16" fill="#4a5144"/>
+<rect x="27" y="153" width="180" height="120" rx="13" fill="#fffef9"/>
+<text x="117" y="230.28" font-size="48" fill="#292e25" text-anchor="middle" font-weight="700">偏酸</text>
+<rect x="226" y="150" width="186" height="126" rx="16" fill="#4a5144"/>
+<rect x="229" y="153" width="180" height="120" rx="13" fill="#fffef9"/>
+<text x="319" y="230.28" font-size="48" fill="#292e25" text-anchor="middle" font-weight="700">均衡</text>
+<rect x="428" y="150" width="186" height="126" rx="16" fill="#4a5144"/>
+<rect x="431" y="153" width="180" height="120" rx="13" fill="#fffef9"/>
+<text x="521" y="230.28" font-size="48" fill="#292e25" text-anchor="middle" font-weight="700">偏苦</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="431.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">尝一口，酸、苦还是刚好？</text>
 </svg></div>
@@ -616,30 +701,39 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">复盘</text>
 <text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">221 g · 2:17</text>
-<text x="24" y="121.28" font-size="48" fill="#292e25" text-anchor="start">闷蒸</text>
-<rect x="152" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="224" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="296" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="368" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="440" y="92" width="64" height="24" rx="6" fill="#385b43"/>
-<text x="616" y="121.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">5</text>
-<text x="24" y="187.28" font-size="48" fill="#292e25" text-anchor="start">稳流</text>
-<rect x="152" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="224" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="296" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="368" y="158" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="440" y="158" width="64" height="24" rx="6" fill="#62665a"/>
-<rect x="441" y="159" width="62" height="22" rx="5" fill="#dbddd2"/>
-<text x="616" y="187.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
-<text x="24" y="253.28" font-size="48" fill="#292e25" text-anchor="start">收尾</text>
-<rect x="152" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="224" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="296" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="368" y="224" width="64" height="24" rx="6" fill="#385b43"/>
-<rect x="440" y="224" width="64" height="24" rx="6" fill="#62665a"/>
-<rect x="441" y="225" width="62" height="22" rx="5" fill="#dbddd2"/>
-<text x="616" y="253.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
+<text x="24" y="103.52" font-size="32" fill="#292e25" text-anchor="start">闷蒸</text>
+<text x="210" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">5</text>
+<rect x="24" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="62" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="100" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="138" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="176" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<text x="226" y="103.52" font-size="32" fill="#292e25" text-anchor="start">稳流</text>
+<text x="412" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
+<rect x="226" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="264" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="302" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="340" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="378" y="118" width="34" height="18" rx="5" fill="#62665a"/>
+<rect x="379" y="119" width="32" height="16" rx="4" fill="#dbddd2"/>
+<text x="428" y="103.52" font-size="32" fill="#292e25" text-anchor="start">收尾</text>
+<text x="614" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
+<rect x="428" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="466" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="504" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="542" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="580" y="118" width="34" height="18" rx="5" fill="#62665a"/>
+<rect x="581" y="119" width="32" height="16" rx="4" fill="#dbddd2"/>
 <text x="24" y="317.52" font-size="32" fill="#4a5144" text-anchor="start">粉床偏斜 · 挂壁少 · 细粉正常</text>
+<text x="24" y="342.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-35B-A3B · 看过粉床</text>
+<rect x="24" y="150" width="186" height="126" rx="16" fill="#385b43"/>
+<text x="117" y="230.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">偏酸</text>
+<rect x="226" y="150" width="186" height="126" rx="16" fill="#4a5144"/>
+<rect x="229" y="153" width="180" height="120" rx="13" fill="#fffef9"/>
+<text x="319" y="230.28" font-size="48" fill="#292e25" text-anchor="middle" font-weight="700">均衡</text>
+<rect x="428" y="150" width="186" height="126" rx="16" fill="#4a5144"/>
+<rect x="431" y="153" width="180" height="120" rx="13" fill="#fffef9"/>
+<text x="521" y="230.28" font-size="48" fill="#292e25" text-anchor="middle" font-weight="700">偏苦</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="403.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">下杯研磨细半格，</text>
 <text x="320" y="459.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">水流收在中心</text>
@@ -707,6 +801,157 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <li><button type="button" data-show="17" aria-pressed="false"><time></time><span>尝一口，酸、苦还是刚好？</span><span class="tags"><span class="diff-dot base-only" title="与仅秤基线不同">差异</span></span></button></li>
 <li><button type="button" data-show="18" aria-pressed="false"><time></time><span>下杯研磨细半格，水流收在中心</span><span class="tags"><span class="diff-dot base-only" title="与仅秤基线不同">差异</span></span></button></li>
 </ol>
+  </div>
+</section>
+
+<section id="gallery">
+  <h2>640 × 480 五阶段触控屏图鉴</h2>
+  <p>都是代码画出来的屏幕，不是实拍。虚线框是按钮的位置，真屏上没有。手湿点偏一毫米，也算点中。</p>
+  <div class="gallery">
+<figure><div role="img" aria-label="屏幕：1 待机"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
+<rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
+<text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">分杯教练</text>
+<text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">秤在线 80%</text>
+<rect x="24" y="68" width="592" height="188" rx="20" fill="#fffef9"/>
+<text x="48" y="117.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">示例豆</text>
+<text x="48" y="155.52" font-size="32" fill="#4a5144" text-anchor="start">哥伦比亚 慧兰 · 水洗</text>
+<text x="48" y="188.64" font-size="24" fill="#62665a" text-anchor="start">黄金赏味峰 · 还能冲 4 杯</text>
+<rect x="48" y="213" width="544" height="2" rx="0" fill="#dbddd2"/>
+<text x="48" y="246.52" font-size="32" fill="#385b43" text-anchor="start">15 g · 240 g · 1:16 · 92°C</text>
+<rect x="24" y="268" width="288" height="68" rx="16" fill="#385b43"/>
+<text x="168" y="313.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">开始</text>
+<rect x="328" y="268" width="288" height="68" rx="16" fill="#4a5144"/>
+<rect x="331" y="271" width="282" height="62" rx="13" fill="#fffef9"/>
+<text x="472" y="313.52" font-size="32" fill="#292e25" text-anchor="middle" font-weight="700">扫豆袋</text>
+<rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
+<text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">说“开始冲煮”</text>
+<rect class="zone" x="19" y="263" width="298" height="78" rx="16"/><rect class="zone" x="323" y="263" width="298" height="78" rx="16"/></svg></div><figcaption><strong>1 待机</strong>按钮：开始、扫豆袋。别处点一下：开始。长按：扫豆袋。</figcaption></figure>
+<figure><div role="img" aria-label="屏幕：2 扫豆袋"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
+<rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
+<text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">扫豆袋</text>
+<text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">秤在线 80%</text>
+<rect x="24" y="72" width="352" height="224" rx="12" fill="#dbddd2"/>
+<image x="24" y="72" width="352" height="264" preserveAspectRatio="none" href="data:image/png;base64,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"/>
+<rect x="24" y="296" width="352" height="40" rx="0" fill="#fffef9"/>
+<text x="36" y="324.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-OCR-1.0</text>
+<text x="392" y="103.52" font-size="32" fill="#292e25" text-anchor="start" font-weight="700">古吉 罕贝拉</text>
+<text x="392" y="144.64" font-size="24" fill="#4a5144" text-anchor="start">埃塞俄比亚 古吉</text>
+<text x="392" y="178.64" font-size="24" fill="#4a5144" text-anchor="start">日晒</text>
+<text x="392" y="212.64" font-size="24" fill="#4a5144" text-anchor="start">烘焙 12-18</text>
+<rect x="392" y="268" width="104" height="68" rx="16" fill="#4a5144"/>
+<rect x="395" y="271" width="98" height="62" rx="13" fill="#fffef9"/>
+<text x="444" y="313.52" font-size="32" fill="#292e25" text-anchor="middle" font-weight="700">重扫</text>
+<rect x="512" y="268" width="104" height="68" rx="16" fill="#385b43"/>
+<text x="564" y="313.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">开始</text>
+<rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
+<text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">认出来了</text>
+<rect class="zone" x="387" y="263" width="114" height="78" rx="16"/><rect class="zone" x="507" y="263" width="114" height="78" rx="16"/></svg></div><figcaption><strong>2 扫豆袋</strong>按钮：重扫、开始。别处点一下：下一步。长按：取消。</figcaption></figure>
+<figure><div role="img" aria-label="屏幕：3 称粉"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
+<rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
+<text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">称粉</text>
+<text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">秤在线 80%</text>
+<text x="304" y="178.08" font-size="128" fill="#385b43" text-anchor="end" font-weight="700">15.2</text>
+<text x="320" y="177.28" font-size="48" fill="#62665a" text-anchor="start">g</text>
+<rect x="24" y="216" width="592" height="24" rx="12" fill="#62665a"/>
+<rect x="25" y="217" width="590" height="22" rx="11" fill="#dbddd2"/>
+<rect x="24" y="216" width="592" height="24" rx="12" fill="#385b43"/>
+<text x="616" y="129.28" font-size="48" fill="#292e25" text-anchor="end">243.2 g 水</text>
+<text x="24" y="297.52" font-size="32" fill="#4a5144" text-anchor="start">1:16 · 90°C · 3 段 · 中细</text>
+<text x="24" y="332.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-OCR-1.0 · 按处理法选配方</text>
+<rect x="384" y="144" width="108" height="60" rx="16" fill="#4a5144"/>
+<rect x="387" y="147" width="102" height="54" rx="13" fill="#fffef9"/>
+<text x="438" y="185.52" font-size="32" fill="#292e25" text-anchor="middle" font-weight="700">重扫</text>
+<rect x="508" y="144" width="108" height="60" rx="16" fill="#385b43"/>
+<text x="562" y="185.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">开始</text>
+<rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
+<text x="320" y="431.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">粉 15.2 克，水 243 克</text>
+<rect class="zone" x="379" y="139" width="118" height="70" rx="16"/><rect class="zone" x="503" y="139" width="118" height="70" rx="16"/></svg></div><figcaption><strong>3 称粉</strong>按钮：重扫、开始。别处点一下：下一步。长按：扫豆袋。</figcaption></figure>
+<figure><div role="img" aria-label="屏幕：4 冲煮"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
+<rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
+<text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 2/3 段</text>
+<text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0:38</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#a1462e"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">冲壁纠偏</text>
+<text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">74</text>
+<text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">/ 141 g</text>
+<rect x="24" y="212" width="592" height="24" rx="12" fill="#62665a"/>
+<rect x="25" y="213" width="590" height="22" rx="11" fill="#dbddd2"/>
+<rect x="24" y="212" width="179" height="24" rx="12" fill="#385b43"/>
+<rect x="114" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
+<rect x="114" y="212" width="4" height="24" rx="0" fill="#f3f1e9"/>
+<rect x="364" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
+<text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
+<rect x="120" y="286" width="290" height="20" rx="10" fill="#62665a"/>
+<rect x="121" y="287" width="288" height="18" rx="9" fill="#dbddd2"/>
+<rect x="207" y="287" width="87" height="18" rx="0" fill="#5c7a58"/>
+<rect x="247" y="272" width="8" height="48" rx="4" fill="#385b43"/>
+<text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4.5</text>
+<text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 看到冲壁，叫你收回</text>
+<rect x="0" y="348" width="640" height="132" rx="0" fill="#9e5c16"/>
+<text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">水流偏外，收回中心</text>
+</svg></div><figcaption><strong>4 冲煮</strong>别处点一下：没有反应。长按：提前结束，进入复盘。上方的标记说明画面这一刻起了什么作用。注水时没有按钮，免得溅水误触。</figcaption></figure>
+<figure><div role="img" aria-label="屏幕：5 复盘"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
+<rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
+<text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">复盘</text>
+<text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">221 g · 2:17</text>
+<text x="24" y="103.52" font-size="32" fill="#292e25" text-anchor="start">闷蒸</text>
+<text x="210" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">5</text>
+<rect x="24" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="62" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="100" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="138" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="176" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<text x="226" y="103.52" font-size="32" fill="#292e25" text-anchor="start">稳流</text>
+<text x="412" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
+<rect x="226" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="264" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="302" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="340" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="378" y="118" width="34" height="18" rx="5" fill="#62665a"/>
+<rect x="379" y="119" width="32" height="16" rx="4" fill="#dbddd2"/>
+<text x="428" y="103.52" font-size="32" fill="#292e25" text-anchor="start">收尾</text>
+<text x="614" y="107.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4</text>
+<rect x="428" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="466" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="504" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="542" y="118" width="34" height="18" rx="5" fill="#385b43"/>
+<rect x="580" y="118" width="34" height="18" rx="5" fill="#62665a"/>
+<rect x="581" y="119" width="32" height="16" rx="4" fill="#dbddd2"/>
+<text x="24" y="317.52" font-size="32" fill="#4a5144" text-anchor="start">粉床偏斜 · 挂壁少 · 细粉正常</text>
+<text x="24" y="342.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-35B-A3B · 看过粉床</text>
+<rect x="24" y="150" width="186" height="126" rx="16" fill="#385b43"/>
+<text x="117" y="230.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">偏酸</text>
+<rect x="226" y="150" width="186" height="126" rx="16" fill="#4a5144"/>
+<rect x="229" y="153" width="180" height="120" rx="13" fill="#fffef9"/>
+<text x="319" y="230.28" font-size="48" fill="#292e25" text-anchor="middle" font-weight="700">均衡</text>
+<rect x="428" y="150" width="186" height="126" rx="16" fill="#4a5144"/>
+<rect x="431" y="153" width="180" height="120" rx="13" fill="#fffef9"/>
+<text x="521" y="230.28" font-size="48" fill="#292e25" text-anchor="middle" font-weight="700">偏苦</text>
+<rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
+<text x="320" y="403.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">下杯研磨细半格，</text>
+<text x="320" y="459.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">水流收在中心</text>
+<rect class="zone" x="19" y="145" width="196" height="136" rx="16"/><rect class="zone" x="221" y="145" width="196" height="136" rx="16"/><rect class="zone" x="423" y="145" width="196" height="136" rx="16"/></svg></div><figcaption><strong>5 复盘</strong>按钮：偏酸、均衡、偏苦。别处点一下：下一步。长按：取消。点一下口感，当场重算下一杯的建议，并存进本机。</figcaption></figure>
+<figure id="again"><div role="img" aria-label="屏幕：同一支豆子，下一杯"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
+<rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
+<text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">扫豆袋</text>
+<text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">秤在线 80%</text>
+<rect x="24" y="72" width="352" height="224" rx="12" fill="#dbddd2"/>
+<image x="24" y="72" width="352" height="264" preserveAspectRatio="none" href="data:image/png;base64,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"/>
+<rect x="24" y="296" width="352" height="40" rx="0" fill="#fffef9"/>
+<text x="36" y="324.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-OCR-1.0</text>
+<text x="392" y="103.52" font-size="32" fill="#292e25" text-anchor="start" font-weight="700">古吉 罕贝拉</text>
+<text x="392" y="144.64" font-size="24" fill="#4a5144" text-anchor="start">埃塞俄比亚 古吉</text>
+<text x="392" y="178.64" font-size="24" fill="#4a5144" text-anchor="start">日晒</text>
+<text x="392" y="212.64" font-size="24" fill="#4a5144" text-anchor="start">烘焙 12-18</text>
+<rect x="392" y="268" width="104" height="68" rx="16" fill="#4a5144"/>
+<rect x="395" y="271" width="98" height="62" rx="13" fill="#fffef9"/>
+<text x="444" y="313.52" font-size="32" fill="#292e25" text-anchor="middle" font-weight="700">重扫</text>
+<rect x="512" y="268" width="104" height="68" rx="16" fill="#385b43"/>
+<text x="564" y="313.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">开始</text>
+<rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
+<text x="320" y="431.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">上次偏酸，研磨细半格</text>
+<rect class="zone" x="387" y="263" width="114" height="78" rx="16"/><rect class="zone" x="507" y="263" width="114" height="78" rx="16"/></svg></div><figcaption><strong>同一支豆子，下一杯</strong>按钮：重扫、开始。别处点一下：下一步。长按：取消。扫完豆袋，先说上次该改什么。</figcaption></figure>
   </div>
 </section>
 
@@ -847,7 +1092,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
         <div><i class="saw"></i><b id="tip-seen"></b></div>
       </div>
     </div></div>
-    <details><summary>用表格看这些数</summary>
+    <details id="numbers"><summary>用表格看这些数</summary>
 <dl class="telemetry"><dt>相机画面</dt><dd>共 275 帧，视觉闸门送出 36 帧，拦截 239 帧（<code>busy: 36</code>，<code>unchanged: 203</code>）</dd><dt>抑制提示</dt><dd>共 2 次（<code>drain:limit: 1</code>，<code>wall_pour:cooldown: 1</code>）</dd><dt>模型调用</dt><dd>共 45 次（<code>vision: 36</code>，<code>router: 4</code>，<code>ocr: 3</code>，<code>omni: 1</code>，<code>bed: 1</code>；表中延迟均为离线模拟值）</dd></dl><div class="numbers"><div tabindex="0"><table class="">
 <caption>秤，每秒一行</caption>
 <thead><tr><th scope="col">时间</th><th scope="col">注水量，克</th><th scope="col">流速，克/秒</th></tr></thead><tbody>
@@ -1076,7 +1321,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
   </div>
   <p style="margin-top: 16px">15522 帧画面里只送出 1728 帧，占 11%。9 项功能检查合计通过 80/80 项：</p>
 <ul class="skills" aria-label="9 项功能检查分项结果"><li><span class="skill-name">下一杯建议 <code>advice</code></span><strong class="skill-score">11/11</strong></li><li><span class="skill-name">画面问答 <code>answer</code></span><strong class="skill-score">2/2</strong></li><li><span class="skill-name">粉床观察 <code>bed</code></span><strong class="skill-score">5/5</strong></li><li><span class="skill-name">语音指令 <code>command</code></span><strong class="skill-score">10/10</strong></li><li><span class="skill-name">推迟决策 <code>decision</code></span><strong class="skill-score">16/16</strong></li><li><span class="skill-name">异常兜底 <code>fallback</code></span><strong class="skill-score">10/10</strong></li><li><span class="skill-name">豆袋识别 <code>ocr</code></span><strong class="skill-score">21/21</strong></li><li><span class="skill-name">review <code>review</code></span><strong class="skill-score">1/1</strong></li><li><span class="skill-name">口感收集 <code>taste</code></span><strong class="skill-score">4/4</strong></li></ul>
-  <h3>没做到的</h3>
+  <h3 id="faults">没做到的</h3>
 <ul><li>浓雾里冲壁：看不清就不该硬说（多模态教练）：没指出水流冲到滤纸</li><li>坑很浅（多模态教练）：没指出粉床冲出坑</li></ul>
   <h3>57 个合成场景逐个看</h3>
   <div class="filters" role="region" aria-label="场景筛选">
@@ -1176,6 +1421,29 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
   <p class="filter-empty" id="filter-empty" hidden>当前筛选条件下没有匹配的场景。</p>
 </section>
 
+<section id="s2">
+  <h2>MiniCPM 火种计划 S2 参赛条目自检矩阵</h2>
+  <p>引号里是赛事页面的原文，其余是我们的自检。标着“还要真机”的，这一页证明不了。</p>
+  <div class="scroll">
+<table class="wide matrix">
+<caption>基础验收</caption>
+<thead><tr><th scope="col">评审条目</th><th scope="col">这里怎么做</th><th scope="col">点开看</th><th scope="col">证明到哪一步</th></tr></thead><tbody>
+<tr><th scope="row">硬件参与<br><q>硬件参与，模型贡献明确</q></th><td>松果 CAM 看、听、说，屏幕还能点。BOOKOO 秤给出重量和流速。秤和画面对得上，教练才开口。</td><td><a href="#gallery">五个界面和触摸区</a> · <a href="#curves">秤和画面的曲线</a></td><td><span class="proof todo">还要真机</span> 驱动代码写好了，只对过模拟接口</td></tr>
+<tr><th scope="row">模型实质改变动作<br><q>模型的输出须参与后续行动或结果判断</q></th><td>45 次模型调用里，9 次改变了教练的动作：叫回水流、推迟注水、改水量、给收尾扣分。</td><td><a href="#cup" data-show="8">叫回水流</a> · <a href="#cup" data-show="11">推迟注水</a> · <a href="#cup" data-show="10">改水量</a> · <a href="#cup" data-show="17">看粉床</a></td><td><span class="proof">离线可查</span> 模型由固定规则代答</td></tr>
+<tr><th scope="row">场景可验证<br><q>场景具体，任务结果可验证</q></th><td>一杯手冲，从扫豆袋到下一杯怎么改，每一步都有秤的读数。同一支豆子再扫一次，教练先说“上次偏酸，研磨细半格”。</td><td><a href="#cup" data-show="18">这一杯的结论</a> · <a href="#again">下一杯的开场</a> · <a href="#curves">每秒的读数</a></td><td><span class="proof">离线可查</span> 秤和画面是合成的</td></tr>
+<tr><th scope="row">过程可复现<br><q>过程可查，材料可复现</q></th><td>一条命令重跑单元测试、这一杯、全部评测，再核对这一页。每句话是哪次调用引起的，都有记录。</td><td><a href="#check">自己跑一遍</a> · <a href="#numbers">全部模型调用</a> · <a href="#benchmark">评测</a></td><td><span class="proof">离线可查</span> 不用 Key，不用联网</td></tr>
+<tr><th scope="row">实机边界声明<br><q>作品数据请确保真实、原创或已获得合法授权</q></th><td>合成的数据写明是合成的，规则代答的地方写明是代答。没指出来的错误也列出来。</td><td><a href="#limits">这一页不能证明什么</a> · <a href="#faults">没做到的</a></td><td><span class="proof todo">还要真机</span> 实机视频和真实模型的审计记录还没有</td></tr>
+</tbody></table><table class="wide matrix">
+<caption>正式评审的四个维度</caption>
+<thead><tr><th scope="col">评审条目</th><th scope="col">这里怎么做</th><th scope="col">点开看</th><th scope="col">证明到哪一步</th></tr></thead><tbody>
+<tr><th scope="row">模型相关性</th><td>6 个模型各管一件事，从认豆袋到开口说话。</td><td><a href="#models">哪一步用哪个模型</a></td><td><span class="proof">离线可查</span> 实机上换成真实模型</td></tr>
+<tr><th scope="row">案例成熟度与质量</th><td>57 个合成场景，功能检查 80/80，26 次纠错里误报 0 次。</td><td><a href="#benchmark">和只有秤的教练比</a> · <a href="#faults">没做到的</a></td><td><span class="proof">离线可查</span> 不是识别准确率</td></tr>
+<tr><th scope="row">传播价值</th><td>这一页打开就能点。装了 Python，还能在本机网页里自己冲一杯。</td><td><a href="#cup">点一杯看看</a> · <a href="#check">打开网页沙盒</a></td><td><span class="proof todo">还要真机</span> 实机视频还没拍</td></tr>
+<tr><th scope="row">案例创新性</th><td>275 帧画面只送出 36 帧，该看的时候才看。上一杯的口感和粉床，会改下一杯的开场。</td><td><a href="#curves">什么时候看画面</a> · <a href="#again">跨杯记忆</a></td><td><span class="proof">离线可查</span> 两杯都是回放</td></tr>
+</tbody></table>
+  </div>
+</section>
+
 <section id="check">
   <h2>自己跑一遍</h2>
   <p>只要 Python 3.10 以上。不用装依赖，不用硬件，不用联网，也不用 Key。</p>
@@ -1183,6 +1451,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 cd shared-pour-coach
 python3 tools/check_demo.py</pre>
   <p>它会跑单元测试，回放这杯咖啡，重做评测，再核对这一页是不是由现在的代码生成。</p>
+  <p>想自己点一杯，就打开本机的网页沙盒。它只听 127.0.0.1，也不用硬件和 Key：</p>
+  <pre>python3 -m shared_pour_coach serve-web --sandbox</pre>
 </section>
 </main>
 <footer>分杯教练 0.1.0。本页由 <code>tools/build_showcase.py</code> 生成，不加载任何外部文件。</footer>
@@ -1266,6 +1536,7 @@ function away() {
 document.addEventListener("click", event => {
   const target = event.target.closest("[data-show]");
   if (target) show(target.dataset.show);
+  if (event.target.closest('a[href="#numbers"]')) byId("numbers").open = true;
 });
 prevBtn.addEventListener("click", () => { if (current > 0) show(current - 1); });
 nextBtn.addEventListener("click", () => { if (current < data.cues.length - 1) show(current + 1); });

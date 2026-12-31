@@ -2,6 +2,8 @@
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">第 2/3 段</text>
 <text x="616" y="53.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0:38</text>
+<rect x="304" y="12" width="184" height="48" rx="12" fill="#a1462e"/>
+<text x="396" y="47.52" font-size="32" fill="#fffef9" text-anchor="middle" font-weight="700">冲壁纠偏</text>
 <text x="264" y="178.08" font-size="128" fill="#292e25" text-anchor="end" font-weight="700">74</text>
 <text x="280" y="177.28" font-size="48" fill="#62665a" text-anchor="start">/ 141 g</text>
 <rect x="24" y="212" width="592" height="24" rx="12" fill="#62665a"/>
@@ -17,6 +19,7 @@
 <rect x="247" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4.5</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
+<text x="24" y="266.64" font-size="24" fill="#62665a" text-anchor="start">离线代 MiniCPM-V-4.7-1B · 看到冲壁，叫你收回</text>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#9e5c16"/>
 <text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">水流偏外，收回中心</text>
 </svg>

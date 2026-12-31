@@ -12,11 +12,11 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import suppress
+from contextlib import ExitStack, closing, suppress
 from importlib.util import find_spec
 from pathlib import Path
 
-from . import __version__, net, sync
+from . import __version__, net, submission, sync
 from .hal import board
 from .hal.audio import KeywordSpotter, Microphone, Speaker, open_recorder, player, say_command
 from .hal.camera import open_camera, parse_roi
@@ -26,10 +26,11 @@ from .harness import PORT, Toolbox, ToolServer, describe_status, o5_config
 from .models import BeanCard, Phase
 from .providers import ProviderError, get_provider
 from .recipe import default_recipe
-from .session import FIXED_LINES, run_live, run_replay
+from .session import DEMO, FIXED_LINES, REPO, run_live, run_replay
+from .store import DB, BrewStore
+from .web_server import PORT as WEB_PORT
+from .web_server import LiveConsole, Sandbox, WebServer
 
-REPO = Path(__file__).resolve().parents[1]
-DEMO = REPO / "eval/fixtures/demo.jsonl"
 RUNS = Path("runs")  # git-ignored: audit trails and the outbox
 HINTS = {"keyword": "喊“教练”，再说话", "touch": "点这里说话，点上面开始", "none": "点屏幕开始"}
 
@@ -219,32 +220,88 @@ def _mode(args: argparse.Namespace) -> str:
     return f"秤 {args.scale}，会控制秤，{writing}"
 
 
-def live(args: argparse.Namespace) -> int:
-    if args.mic != "none" and args.provider != "map":
-        raise RuntimeError("--mic 要配合 --provider map，离线规则听不懂录音")
-    provider = get_provider(args.provider)
-
+def _recorder(dry_run: bool):
+    """Keeps every finished cup's audit trail, and hands the cup to the notebook's own two switches."""
     def finished(audit: dict, brew_id: int | None) -> None:
         file = RUNS / f"{time.strftime('%Y%m%d-%H%M%S')}.json"
         write = sync.plan(audit, brew_id)
         try:
             RUNS.mkdir(exist_ok=True)
             file.write_text(json.dumps(audit, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-            state = sync.send(write, dry_run=args.dry_run) if write else "没有要写的"
+            state = sync.send(write, dry_run=dry_run) if write else "没有要写的"
         except OSError as e:  # a full disk must not stop the next cup
             state = f"没存下来，{e}"
         print(f"[复盘] {audit['next_cup']}；审计 {file}，同步 {state}")
 
-    with board.BusyLock():
+    return finished
+
+
+def live(args: argparse.Namespace) -> int:
+    if args.mic != "none" and args.provider != "map":
+        raise RuntimeError("--mic 要配合 --provider map，离线规则听不懂录音")
+    provider = get_provider(args.provider)
+    memory = ":memory:" if args.scale.startswith("replay") else DB  # a recording is not a cup somebody drank
+    with board.BusyLock(), ExitStack() as opened:
         scale, bar = _open(args)
         speaker = Speaker(provider, silent=args.speaker == "log")
         mic = None
         if args.mic != "none":
             mic = Microphone(open_recorder(), speaker.floor, chime=speaker.chime, spotter=KeywordSpotter() if args.mic == "keyword" else None)
+        store = opened.enter_context(closing(BrewStore(memory)))  # after the devices, so that a failed start leaves no empty file
+        typed = _keyboard() if args.keys else None
+        console = None
+        if args.web is not None:
+            console = LiveConsole(store, RUNS, dry_run=args.dry_run, typed=typed, can_listen=mic is not None)
+            server = WebServer(console, port=args.web).start()
+            opened.callback(server.close)
+            typed = console.typed
+            print(f"控制台 {server.url}")
         print(f"{_mode(args)}；模型 {args.provider}。Ctrl-C 或板上按键退出")
         run_live(provider, stop=board.exit_button(), scale=scale, camera=open_camera(args.camera, args.roi), display=open_display(args.display),
-                 speaker=speaker, mic=mic, touch=board.open_touch(), typed=_keyboard() if args.keys else None, bar=bar, hint=HINTS[args.mic], on_brew=finished)
+                 speaker=speaker, mic=mic, touch=board.open_touch(), typed=typed, bar=bar, hint=HINTS[args.mic], store=store, on_brew=_recorder(args.dry_run),
+                 on_view=console.publish if console else None)
     return 0
+
+
+def serve_web(args: argparse.Namespace) -> int:
+    """The console by itself: a sandbox, or the bar's scale followed through its website, which can only be read."""
+    with board.BusyLock(), closing(BrewStore(":memory:" if args.sandbox else DB)) as store, ExitStack() as web:
+        console = Sandbox() if args.sandbox else LiveConsole(store, RUNS)
+        server = WebServer(console, args.host, args.port).start()
+        web.callback(server.close)
+        print(f"{server.url}，{'沙盒：合成的一杯，离线规则代答，关掉就忘' if args.sandbox else '只读跟随吧台的秤，dry-run'}。Ctrl-C 退出", flush=True)
+        if args.host not in ("127.0.0.1", "localhost"):
+            print("注意：没有登录，同一个网络里的人都能看和点")
+        if args.sandbox:
+            threading.Event().wait()  # until BusyLock turns a signal into the exit
+        scale = StatusPoller()
+        run_live(get_provider("map" if os.environ.get("MAP_API_KEY") else "none"), stop=lambda: False, scale=scale, bar=scale, typed=console.typed,
+                 store=store, on_brew=_recorder(True), on_view=console.publish)
+    return 0
+
+
+def export_submission(args: argparse.Namespace) -> int:
+    with closing(BrewStore(DB if DB.exists() else ":memory:")) as store:
+        found = submission.build(store)
+    text = json.dumps(found, ensure_ascii=False, indent=2) + "\n" if args.out and args.out.suffix == ".json" else found["markdown"]
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text, encoding="utf-8")
+        print(f"写入 {args.out}。提交前还缺：{'；'.join(found['missing'])}")
+    else:
+        print(text, end="")
+    return 0
+
+
+def warm_tts(args: argparse.Namespace) -> int:
+    speaker = Speaker(None if args.dry_run else get_provider("map"), silent=True)
+    ready = 0
+    for text, level in FIXED_LINES:
+        kept = speaker.fetch(text, level)  # without a provider it only looks
+        ready += kept
+        print(f"[{'有' if kept else '无'}] {text}")
+    print(f"{ready}/{len(FIXED_LINES)} 句在 {speaker.folder}" + ("，dry-run 只看缓存，没有联网" if args.dry_run else ""))
+    return 0 if args.dry_run or ready == len(FIXED_LINES) else 1
 
 
 def serve_tools(args: argparse.Namespace) -> int:
@@ -255,7 +312,9 @@ def serve_tools(args: argparse.Namespace) -> int:
     scale, bar = _open(args)
     sources = {id(source): source for source in (scale, bar) if source}.values()
     try:
-        with ToolServer(Toolbox(scale=scale, bar=bar, dry_run=args.dry_run), args.port) as server:
+        with closing(BrewStore(DB)) as store, ToolServer(Toolbox(scale=scale, bar=bar, dry_run=args.dry_run, store=store), args.port) as server:
+            if store.error:
+                print(f"[冲煮记忆] {store.error}")
             for source in sources:
                 source.start()
             print(f"http://127.0.0.1:{server.server_port}，{_mode(args)}。Ctrl-C 退出", flush=True)
@@ -322,6 +381,18 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--speaker", choices=("auto", "log"), default="auto")
     sub.add_argument("--mic", choices=("none", "touch", "keyword"), default="none")
     sub.add_argument("--keys", action="store_true", help="开发用：在终端里打 start、scan、next、cancel、listen（对着麦克风说）或一句话")
+    sub.add_argument("--web", type=int, nargs="?", const=WEB_PORT, metavar="端口", help=f"同时开本机网页控制台，默认端口 {WEB_PORT}，只听 127.0.0.1")
+
+    sub = command("serve-web", serve_web, "本机网页控制台。不加 --sandbox 就只读跟随吧台的秤，和 live 二选一")
+    sub.add_argument("--host", default="127.0.0.1")
+    sub.add_argument("--port", type=int, default=WEB_PORT)
+    sub.add_argument("--sandbox", action="store_true", help="没有硬件也能点着玩：合成的一杯，离线规则代答")
+
+    sub = command("export-submission", export_submission, "导出火种计划 S2 提交材料的四段文字，不含 Key 和个人信息")
+    sub.add_argument("--out", type=Path, metavar="文件", help="默认打印 Markdown；文件名以 .json 结尾就存成 JSON")
+
+    sub = command("warm-tts", warm_tts, f"用 VoxCPM2 提前合成 {len(FIXED_LINES)} 句固定提示，冲煮时直接播放")
+    sub.add_argument("--dry-run", action="store_true", help="只看缓存里有哪几句，不联网")
 
     sub = command("serve-tools", serve_tools, "给 O5 Harness 用的本机工具服务")
     scale_options(sub, "ble")

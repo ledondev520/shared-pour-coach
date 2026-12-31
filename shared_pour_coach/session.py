@@ -14,39 +14,47 @@ from .engine.fusion import POLICIES
 from .engine.jobs import ReplayJobs, ThreadJobs
 from .hal import clock_ms
 from .hal.audio import Microphone, Speaker
-from .hal.board import TouchPanel, gesture
+from .hal.board import TouchPanel, resolve_touch
 from .hal.camera import FramePump, replay_frame
 from .hal.display import layout, render
 from .hal.scale import STOP_TIMER, ScaleSource, StatusPoller, decode
 from .models import BeanCard, Phase
 from .providers import Provider
+from .store import BrewStore
 
+REPO = Path(__file__).resolve().parents[1]
+DEMO = REPO / "eval/fixtures/demo.jsonl"  # only in a source checkout
 TICK_MS = 100
 TAIL_MS = 6000  # let the last model answer arrive after the recording ends
 HUD_GAP_S = 0.1  # at most 10 redraws a second
 FIXED_LINES = [(policy.text, policy.level) for policy in POLICIES.values() if policy.text]
 
 
+def play(engine: CoachEngine, record: dict, now_ms: int, folder: Path | None = None) -> None:
+    """One line of a recording, as if it happened now."""
+    if "scale" in record:
+        try:
+            engine.on_scale(decode(record["scale"]), now_ms)
+        except ValueError:
+            pass  # a corrupted packet, dropped here as it is on the live link
+    elif "frame" in record and engine.provider:  # the baseline has no eyes, so save the decoding
+        engine.on_frame(replay_frame(record["frame"], now_ms, folder), now_ms)
+    elif "voice" in record:
+        engine.on_voice(record["voice"], now_ms)
+    elif "touch" in record:
+        engine.on_touch(record["touch"], now_ms)
+
+
 def run_replay(records: list[dict], provider: Provider | None, *, bean: BeanCard | None = None, session: str = "replay",
-               folder: Path | None = None, on_tick: Callable[[int, CoachEngine, list], None] | None = None) -> CoachEngine:
+               folder: Path | None = None, store: BrewStore | None = None, on_tick: Callable[[int, CoachEngine, list], None] | None = None) -> CoachEngine:
     """Replay as fast as the CPU allows. The same records and provider always give the same cues and audit."""
-    engine = CoachEngine(provider, ReplayJobs(), bean=bean, session=session)
+    engine = CoachEngine(provider, ReplayJobs(), bean=bean, session=session, store=store)
     now, at = records[0]["t"] if records else 0, 0
     end = (records[-1]["t"] if records else 0) + TAIL_MS
     while now <= end:
         while at < len(records) and records[at]["t"] <= now:
-            record, at = records[at], at + 1
-            if "scale" in record:
-                try:
-                    engine.on_scale(decode(record["scale"]), record["t"])
-                except ValueError:
-                    pass  # a corrupted packet, dropped here as it is on the live link
-            elif "frame" in record and provider:  # the baseline has no eyes, so save the decoding
-                engine.on_frame(replay_frame(record["frame"], record["t"], folder), record["t"])
-            elif "voice" in record:
-                engine.on_voice(record["voice"], record["t"])
-            elif "touch" in record:
-                engine.on_touch(record["touch"], record["t"])
+            play(engine, records[at], records[at]["t"], folder)
+            at += 1
         cues = engine.tick(now)
         if on_tick:
             on_tick(now, engine, cues)
@@ -72,14 +80,16 @@ class _Screen:
 def run_live(provider: Provider | None, *, stop: Callable[[], bool], scale: ScaleSource | None = None, camera=None, display=None,
              speaker: Speaker | None = None, mic: Microphone | None = None, touch: TouchPanel | None = None,
              typed: queue.SimpleQueue[str] | None = None, bar: StatusPoller | None = None, bean: BeanCard | None = None, hint: str = "",
+             store: BrewStore | None = None, on_view: Callable[[int, CoachEngine], None] | None = None,
              on_brew: Callable[[dict, int | None], None] = lambda audit, brew_id: None, log: Callable[[str], None] = print,
              clock: Callable[[], int] = clock_ms, frame_gap_s: float = 0.5) -> CoachEngine:
     """The real-time loop, until `stop()` or until a signal ends the process. Owns and closes every device it is given.
 
     `bar` supplies the active bean; it may be the same object as `scale`. `typed` holds lines from a developer's
-    keyboard: a touch command, `listen` to use the microphone, or anything else as if it had been said.
+    keyboard or the web console: a touch command, `listen` to use the microphone, or anything else as if it had been said.
+    `on_view` is called once per turn and must be quick: the web console takes its picture of the engine there.
     """
-    engine = CoachEngine(provider, ThreadJobs(), bean=bean, session=time.strftime("%Y%m%d-%H%M%S"), hint=hint)
+    engine = CoachEngine(provider, ThreadJobs(), bean=bean, session=time.strftime("%Y%m%d-%H%M%S"), hint=hint, store=store, can_listen=mic is not None)
     seen, brew_id, ended = bean, None, None
     problems: dict[str, str] = {}
 
@@ -117,7 +127,8 @@ def run_live(provider: Provider | None, *, stop: Callable[[], bool], scale: Scal
             if mic and (audio := mic.take()):
                 engine.on_voice("", now, audio)
             if touch and (touched := touch.poll(now)):
-                action = gesture(engine.phase, *touched, can_listen=mic is not None)
+                y, long_press = touched
+                action = resolve_touch(engine.phase, getattr(touch, "x", None), y, long_press, can_listen=mic is not None, can_scan=provider is not None)
                 if action == "listen":
                     mic.listen()
                 elif action:
@@ -127,7 +138,7 @@ def run_live(provider: Provider | None, *, stop: Callable[[], bool], scale: Scal
                 if line == "listen" and mic:
                     mic.listen()
                 else:
-                    (engine.on_touch if line in ("start", "scan", "next", "cancel") else engine.on_voice)(line, now)
+                    (engine.on_touch if line in ("start", "scan", "next", "cancel") or line.startswith("taste:") else engine.on_voice)(line, now)
             for cue in engine.tick(now):
                 if speaker:
                     speaker.say(cue)
@@ -148,10 +159,12 @@ def run_live(provider: Provider | None, *, stop: Callable[[], bool], scale: Scal
                 if ended and ended["reason"] == "lift" and scale and scale.mode == "ble_direct":
                     threading.Thread(target=_stop_timer, args=(scale, log), daemon=True).start()
             deliver()
+            if on_view:
+                on_view(now, engine)
             if screen:
                 view = engine.view(now)
                 screen.show(layout(replace(view, banner="在听，请说", level="info") if mic and mic.active else view))
-            for name, device in (("秤", scale), ("吧台", bar if bar is not scale else None), ("摄像头", pump), ("麦克风", mic)):
+            for name, device in (("秤", scale), ("吧台", bar if bar is not scale else None), ("摄像头", pump), ("麦克风", mic), ("冲煮记忆", store)):
                 if device and device.error != problems.get(name, ""):
                     problems[name] = device.error
                     log(f"[{name}] {device.error or '恢复正常'}")

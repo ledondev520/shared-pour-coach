@@ -14,6 +14,7 @@ from shared_pour_coach.hal.scale import STOP_TIMER, BarStatus, ReplayScale, enco
 from shared_pour_coach.models import BeanCard, Phase
 from shared_pour_coach.providers.offline import OfflineProvider
 from shared_pour_coach.session import run_live
+from shared_pour_coach.store import BrewStore
 
 
 class Clock:
@@ -108,6 +109,21 @@ class LiveTest(unittest.TestCase):
         self.assertEqual(self.events, [STOP_TIMER, "camera closed", "speaker closed", "scale closed"])
         self.assertIn(("停，水多了", "stop"), self.voice.prepared)
         self.assertIn(("第 2 段，注到 139 克", "info"), self.voice.prepared)
+
+    def test_a_tap_on_the_page_is_remembered(self):
+        self.speed = 40
+        store, typed, pictures = BrewStore(), queue.SimpleQueue(), []
+        self.addCleanup(store.close)
+
+        def look(now: int, engine) -> None:
+            pictures.append(engine.phase)
+            if "ask_taste" in self.said() and not engine.taste and typed.empty():
+                typed.put("taste:bitter_astringent")
+
+        self.live(lifted(), provider=OfflineProvider(), bean=BEAN3, store=store, typed=typed, on_view=look, until=lambda: "result" in self.said())
+        (cup,) = store.history()
+        self.assertEqual((cup["taste"], cup["bean"], cup["next_cup"]), ("bitter_astringent", BEAN3.name, self.done[0][0]["next_cup"]))
+        self.assertLessEqual({Phase.PREP_DOSE, Phase.BREWING, Phase.POST_BREW_REVIEW}, set(pictures))
 
     def test_a_replayed_scale_gets_no_command(self):
         self.speed = 150

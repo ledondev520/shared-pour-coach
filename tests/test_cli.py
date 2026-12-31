@@ -14,13 +14,14 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from support import KEY, ROOT, Reply, driver, environment, http_server, status
+from support import KEY, ROOT, Reply, driver, environment, http_server, sse, status, wait_until, wav
 
 from scenarios import FIXTURES, all_scenarios, fixture
 from shared_pour_coach import __version__, cli
 from shared_pour_coach.hal.scale import encode_weight
 from shared_pour_coach.harness import o5_config
 from shared_pour_coach.providers.minicpm_openai import MODELS
+from shared_pour_coach.session import FIXED_LINES
 
 
 def run(*args: str) -> tuple[int | str, str]:
@@ -142,6 +143,46 @@ class StatusCommandTest(unittest.TestCase):
             self.assertEqual((code, json.loads(text)["bean"]["name"], requests[1][:2]), (0, "示例日晒", ("GET", "/custom")))
 
 
+class SubmissionCommandTest(Temporary):
+    def test_export(self):
+        with environment(MAP_API_KEY=KEY), mock.patch.object(cli, "DB", self.folder / "none.sqlite3"), mock.patch("socket.socket", side_effect=AssertionError("network")):
+            code, printed = run("export-submission")
+            self.assertEqual((run("export-submission", "--out", str(self.folder / "new/s2.md"))[0], run("export-submission", "--out", str(self.folder / "s2.json"))[0]), (0, 0))
+        self.assertEqual((code, (self.folder / "new/s2.md").read_text(encoding="utf-8")), (0, printed))
+        found = json.loads((self.folder / "s2.json").read_text(encoding="utf-8"))
+        self.assertEqual((found["markdown"], found["synthetic"]), (printed, True))
+        for name in ("作品介绍", "MiniCPM 承担角色", "实践过程与结论", "能力边界与失败案例"):
+            self.assertIn(f"## {name}（第 ", printed)
+        self.assertNotIn(KEY, printed)
+        self.assertFalse((self.folder / "none.sqlite3").exists())  # looking must not create a memory
+
+
+class WarmTtsTest(Temporary):
+    def test_dry_run_only_looks(self):
+        with environment(SHARED_POUR_CACHE=str(self.folder / "cache")), mock.patch("socket.socket", side_effect=AssertionError("network")):
+            code, text = run("warm-tts", "--dry-run")
+        self.assertEqual((code, text.count("[无]")), (0, len(FIXED_LINES)))
+        self.assertIn(f"0/{len(FIXED_LINES)} 句", text)
+        self.assertEqual(list(self.folder.rglob("*.wav")), [])
+
+    def test_every_line_is_fetched_once(self):
+        with http_server(lambda *_: Reply(sse(wav()), kind="text/event-stream")) as (url, requests), \
+                environment(MAP_API_KEY=KEY, SHARED_POUR_MAP_BASE_URL=url, SHARED_POUR_CACHE=str(self.folder)):
+            self.assertEqual([run("warm-tts")[0], run("warm-tts")[0]], [0, 0])
+            code, text = run("warm-tts", "--dry-run")
+        self.assertEqual((code, text.count("[有]"), len(requests)), (0, len(FIXED_LINES), len(FIXED_LINES)))
+        self.assertEqual(len(list(self.folder.glob("*.wav"))), len(FIXED_LINES))
+        self.assertEqual({r[3]["model"] for r in requests}, {"VoxCPM2"})
+
+    def test_failure_is_reported(self):
+        with environment():
+            self.assertRegex(run("warm-tts")[0], "MAP_API_KEY")
+        with http_server(lambda *_: Reply({"error": "no credit"}, 402)) as (url, requests), \
+                environment(MAP_API_KEY=KEY, SHARED_POUR_MAP_BASE_URL=url, SHARED_POUR_CACHE=str(self.folder)):
+            self.assertEqual(run("warm-tts")[0], 1)
+        self.assertEqual(len(requests), 1)  # without credit the other lines are not even asked for
+
+
 class EvalCommandTest(Temporary):
     def test_eval(self):
         with mock.patch("subprocess.call", return_value=0) as call:
@@ -152,11 +193,11 @@ class EvalCommandTest(Temporary):
 
 
 class LiveCommandTest(Temporary):
-    def start(self, *args: str) -> subprocess.Popen:
+    def start(self, *args: str, **env: str) -> subprocess.Popen:
         """Everything the coach writes lands in our own folder; a proxy would be somebody else's network."""
         kept = {k: v for k, v in os.environ.items() if not k.startswith(("SHARED_POUR_", "MAP_"))}
         process = subprocess.Popen([sys.executable, "-u", "-m", "shared_pour_coach", *args], cwd=self.folder, text=True, stdout=subprocess.PIPE,
-                                   stderr=subprocess.STDOUT, env=kept | {"PYTHONPATH": str(ROOT)})
+                                   stderr=subprocess.STDOUT, env=kept | {"PYTHONPATH": str(ROOT)} | env)
         self.addCleanup(process.stdout.close)
         self.addCleanup(process.kill)
         return process
@@ -177,6 +218,57 @@ class LiveCommandTest(Temporary):
         self.assertIn("同步", rest)
         audit = [p for p in (self.folder / "runs").glob("*.json")]
         self.assertEqual([json.loads(p.read_text(encoding="utf-8"))["brew"]["reason"] for p in audit], ["closed"])
+
+    def page(self, process: subprocess.Popen) -> str:
+        """The address it printed."""
+        for line in process.stdout:
+            if found := re.search(r"http://127\.0\.0\.1:\d+", line):
+                return found[0]
+        self.fail("no address")
+
+    def state(self, url: str) -> dict:
+        with urllib.request.urlopen(f"{url}/api/state", timeout=10) as reply:
+            return json.load(reply)
+
+    def test_the_sandbox_needs_nothing_and_leaves_nothing(self):
+        process = self.start("serve-web", "--sandbox", "--port", "0")
+        self.assertEqual(self.state(self.page(process))["mode"], "sandbox")
+        process.send_signal(signal.SIGINT)
+        self.assertEqual((process.stdout.read(), process.wait(10)), ("", 128 + signal.SIGINT))
+        self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_the_console_follows_the_bar(self):
+        with http_server(lambda *_: Reply(status())) as (url, requests):
+            process = self.start("serve-web", "--port", "0", SHARED_POUR_URL=url)
+            page = self.page(process)
+            state = wait_until(lambda: (got := self.state(page))["bean"] and got, 15)
+            process.send_signal(signal.SIGINT)
+            process.stdout.read()
+            self.assertEqual(process.wait(10), 128 + signal.SIGINT)
+        self.assertEqual((state["mode"], state["bean"]["name"], state["provider"], state["safety"]), ("live", "示例日晒", "none", {"dry_run": True, "sync_write": False}))
+        self.assertEqual({method for method, *_ in requests}, {"GET"})
+        self.assertNotIn("某位", json.dumps(state, ensure_ascii=False))
+
+    def test_live_with_the_console(self):
+        cup = self.folder / "cup.jsonl"
+        cup.write_text("".join(json.dumps({"t": 100 * i, "scale": encode_weight(0, 0, 0)}) + "\n" for i in range(600)))
+        process = self.start("live", "--provider", "offline", "--scale", f"replay:{cup}", "--camera", "none", "--display", "none", "--speaker", "log", "--web", "0")
+        page = self.page(process)
+        self.assertEqual(self.state(page)["mode"], "live")
+        click = urllib.request.Request(f"{page}/api/action", b'{"action": "start"}', {"Content-Type": "application/json"})
+        with urllib.request.urlopen(click, timeout=10) as reply:
+            self.assertEqual(json.load(reply), {"did": "start"})
+        wait_until(lambda: self.state(page)["phase"] == "BEAN_SCAN")  # no bean is known yet
+        process.send_signal(signal.SIGTERM)
+        rest = process.stdout.read()
+        self.assertEqual(process.wait(20), 128 + signal.SIGTERM, rest)
+        self.assertFalse((self.folder / "runs/coach.sqlite3").exists())  # a recording is not a cup somebody drank
+
+    def test_the_console_stays_on_this_machine_unless_told(self):
+        for args in (["serve-web"], ["serve-web", "--sandbox"]):
+            parsed = cli._parser().parse_args(args)
+            self.assertEqual((parsed.host, parsed.port), ("127.0.0.1", 8766))
+        self.assertEqual((cli._parser().parse_args(["live"]).web, cli._parser().parse_args(["live", "--web"]).web), (None, 8766))
 
     def test_refused_before_anything_is_opened(self):
         with environment(), mock.patch.object(cli.board, "BusyLock", side_effect=AssertionError("opened")):
@@ -307,6 +399,7 @@ class BoardPackageTest(Temporary):
                 self.assertRaises(SystemExit):
             main["run"]()
         self.assertEqual(shown, [(13, "蓝牙直连需要 bleak: pip install bleak")])
+        self.assertFalse((self.package / "runs").exists())  # nothing left behind for the next copy to the board
 
     def test_launcher_forwards_parse_and_config_errors_to_exit_msg(self):
         main, here = self.launcher(), os.getcwd()

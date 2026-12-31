@@ -24,8 +24,10 @@ from benchmark import RESULT, SYSTEMS, faults, rows  # noqa: E402
 
 from shared_pour_coach import __version__  # noqa: E402
 from shared_pour_coach.cli import DEMO, screens  # noqa: E402
+from shared_pour_coach.evidence import REASONS, explain, looked, summary  # noqa: E402
+from shared_pour_coach.hal.board import gesture  # noqa: E402
 from shared_pour_coach.hal.camera import replay_frame  # noqa: E402
-from shared_pour_coach.hal.display import FLOW_BAND, bed_line, clock, layout, stdlib_measure, to_svg  # noqa: E402
+from shared_pour_coach.hal.display import FLOW_BAND, bed_line, clock, layout, stdlib_measure, to_svg, touch_buttons  # noqa: E402
 from shared_pour_coach.hal.pixels import read_ppm  # noqa: E402
 from shared_pour_coach.hal.scale import load_replay  # noqa: E402
 from shared_pour_coach.models import BedReport, Phase  # noqa: E402
@@ -33,10 +35,11 @@ from shared_pour_coach.providers.minicpm_openai import MODELS  # noqa: E402
 from shared_pour_coach.providers.offline import OfflineProvider  # noqa: E402
 from shared_pour_coach.recipe import default_recipe  # noqa: E402
 from shared_pour_coach.session import FIXED_LINES, run_replay  # noqa: E402
+from shared_pour_coach.store import BrewStore  # noqa: E402
 
 PAGE, HUD = ROOT / "docs/sample/index.html", ROOT / "docs/hud"
 OPEN_AT = "wall_pour"  # the moment the page shows first: only the camera could have caught it
-PHASES = {Phase.BEAN_SCAN: "扫豆袋", Phase.PREP_DOSE: "称粉", Phase.BREWING: "冲煮", Phase.POST_BREW_REVIEW: "复盘"}
+PHASES = {Phase.IDLE: "待机", Phase.BEAN_SCAN: "扫豆袋", Phase.PREP_DOSE: "称粉", Phase.BREWING: "冲煮", Phase.POST_BREW_REVIEW: "复盘"}
 
 # Per cue: which model role was behind it, and the rule that let it through.
 RULES = {
@@ -56,11 +59,6 @@ RULES = {
     "ask_taste": ("bed", "粉床已经看过。接下来问口感，因为画面尝不出味道。"),
     "result": ("router", "口感偏酸，加上冲过滤纸，合成一条建议：研磨和注水各最多改一处。"),
 }
-WORDS = {"pour": {"center": "水流在中心", "ring": "水流绕圈", "wall": "水流冲到滤纸", "none": "没有注水"},
-         "slurry": {"low": "液面低", "ok": "液面正常", "high": "液面高"}}
-REASONS = {"scan": "扫豆袋", "motion": "画面变了", "cadence": "隔太久没看", "boundary": "快到下一段",
-           "confirm": "再确认一次", "anomaly": "秤的读数反常", "voice": "语音指令", "question": "冲煮提问",
-           "review": "冲完看粉床", "taste": "整理口感"}
 MISTAKES = {"flow_fast": "流速过快", "overpour": "注多了", "late": "注晚了", "scale_lost": "秤断开", "wall_pour": "水流冲到滤纸", "slurry_high": "液面太高",
             "channeling": "粉床冲出坑", "bloom_dry": "有干粉", "bloom_weak": "鼓泡弱"}
 SKILLS = {"advice": "下一杯建议", "answer": "画面问答", "bed": "粉床观察", "command": "语音指令",
@@ -78,10 +76,6 @@ def table(head: tuple, body: list, kind: str, caption: str = "") -> str:
     lines.append("<thead><tr>" + "".join(f'<th scope="col">{cell}</th>' for cell in head) + "</tr></thead><tbody>")
     lines += [f'<tr><th scope="row">{row[0]}</th>' + "".join(f"<td>{cell}</td>" for cell in row[1:]) + "</tr>" for row in body]
     return "\n".join(lines + ["</tbody></table>"])
-
-
-def looked(result: dict) -> str:
-    return "，".join(WORDS[key][result[key]] for key in WORDS)
 
 
 def reason_html(reason: str) -> str:
@@ -103,7 +97,15 @@ class Cup:
             for cue in cues:
                 self.baseline_moments.append((cue, engine.phase))
 
-        self.audit = run_replay(self.records, OfflineProvider(), session="demo", folder=DEMO.parent, on_tick=watch).completed[0]
+        def watch_again(now: int, engine, cues: list) -> None:
+            for cue in cues:
+                if cue.code == "bean":
+                    self.again = (cue, layout(engine.view(now), measure=stdlib_measure))
+
+        memory = BrewStore(clock=lambda: 0.0)
+        self.audit = run_replay(self.records, OfflineProvider(), session="demo", folder=DEMO.parent, store=memory, on_tick=watch).completed[0]
+        run_replay(self.records, OfflineProvider(), session="demo", folder=DEMO.parent, store=memory, on_tick=watch_again)
+        memory.close()
         self.baseline_audit = run_replay(self.records, None, session="demo-baseline", folder=DEMO.parent, on_tick=watch_baseline).completed[0]
         self.baseline_by_t: dict[int, list] = {}
         for cue, phase in self.baseline_moments:
@@ -132,6 +134,59 @@ class Cup:
         return f'<img alt="当时送给模型的合成画面" src="data:image/png;base64,{base64.b64encode(png).decode()}">'
 
     # --- parts of the page
+
+    def jump(self, code: str, label: str) -> str:
+        return f'<a href="#cup" data-show="{self.number(code)}">{escape(label)}</a>'
+
+    def matrix(self, result: dict) -> str:
+        """The organisers' own words, and for each what this page can show for it."""
+        calls, coach, gate = explain(self.audit), result["summary"]["coach"], self.audit["vision_gate"]
+        checks = [sum(skill[key] for skill in coach["skills"].values()) for key in ("passed", "total")]
+        offline, device = '<span class="proof">离线可查</span> ', '<span class="proof todo">还要真机</span> '
+
+        def see(*links: str) -> str:
+            return " · ".join(links)
+
+        def to(section: str, label: str) -> str:
+            return f'<a href="#{section}">{label}</a>'
+
+        head = ("评审条目", "这里怎么做", "点开看", "证明到哪一步")
+        return table(head, [
+            ("硬件参与<br><q>硬件参与，模型贡献明确</q>", "松果 CAM 看、听、说，屏幕还能点。BOOKOO 秤给出重量和流速。秤和画面对得上，教练才开口。",
+             see(to("gallery", "五个界面和触摸区"), to("curves", "秤和画面的曲线")), device + "驱动代码写好了，只对过模拟接口"),
+            ("模型实质改变动作<br><q>模型的输出须参与后续行动或结果判断</q>",
+             f"{len(calls)} 次模型调用里，{sum(bool(c['changed']) for c in calls)} 次改变了教练的动作：叫回水流、推迟注水、改水量、给收尾扣分。",
+             see(self.jump("wall_pour", "叫回水流"), self.jump("hold", "推迟注水"), self.jump("adjusted", "改水量"), self.jump("ask_taste", "看粉床")), offline + "模型由固定规则代答"),
+            ("场景可验证<br><q>场景具体，任务结果可验证</q>", f"一杯手冲，从扫豆袋到下一杯怎么改，每一步都有秤的读数。同一支豆子再扫一次，教练先说“{escape(self.again[0].text)}”。",
+             see(self.jump("result", "这一杯的结论"), to("again", "下一杯的开场"), to("curves", "每秒的读数")), offline + "秤和画面是合成的"),
+            ("过程可复现<br><q>过程可查，材料可复现</q>", "一条命令重跑单元测试、这一杯、全部评测，再核对这一页。每句话是哪次调用引起的，都有记录。",
+             see(to("check", "自己跑一遍"), to("numbers", "全部模型调用"), to("benchmark", "评测")), offline + "不用 Key，不用联网"),
+            ("实机边界声明<br><q>作品数据请确保真实、原创或已获得合法授权</q>", "合成的数据写明是合成的，规则代答的地方写明是代答。没指出来的错误也列出来。",
+             see(to("limits", "这一页不能证明什么"), to("faults", "没做到的")), device + "实机视频和真实模型的审计记录还没有"),
+        ], "wide matrix", "基础验收") + table(head, [
+            ("模型相关性", f"{len(set(MODELS.values()))} 个模型各管一件事，从认豆袋到开口说话。", to("models", "哪一步用哪个模型"), offline + "实机上换成真实模型"),
+            ("案例成熟度与质量", f"{result['scenario_count']} 个合成场景，功能检查 {checks[0]}/{checks[1]}，{coach['problem_cues']} 次纠错里误报 {coach['false_alarms']} 次。",
+             see(to("benchmark", "和只有秤的教练比"), to("faults", "没做到的")), offline + "不是识别准确率"),
+            ("传播价值", "这一页打开就能点。装了 Python，还能在本机网页里自己冲一杯。", see(to("cup", "点一杯看看"), to("check", "打开网页沙盒")), device + "实机视频还没拍"),
+            ("案例创新性", f"{gate['frames']} 帧画面只送出 {sum(gate['calls'].values())} 帧，该看的时候才看。上一杯的口感和粉床，会改下一杯的开场。",
+             see(to("curves", "什么时候看画面"), to("again", "跨杯记忆")), offline + "两杯都是回放"),
+        ], "wide matrix", "正式评审的四个维度")
+
+    def gallery(self, found: dict[str, list]) -> str:
+        """The files in docs/hud/, with what a finger does on each. Dashed lines mark the buttons and are not on the real screen."""
+        taps = {"start": "开始", "next": "下一步", "": "没有反应"}
+        holds = {"scan": "扫豆袋", "next": "提前结束，进入复盘", "cancel": "取消"}
+        notes = {Phase.BREWING: "上方的标记说明画面这一刻起了什么作用。注水时没有按钮，免得溅水误触。", Phase.POST_BREW_REVIEW: "点一下口感，当场重算下一杯的建议，并存进本机。"}
+
+        def figure(title: str, phase: Phase, ops: list, note: str, name: str = "") -> str:
+            buttons = touch_buttons(phase)
+            zones = "".join(f'<rect class="zone" x="{b.x - 5}" y="{b.y - 5}" width="{b.w + 10}" height="{b.h + 10}" rx="16"/>' for b in buttons)
+            touch = (f"按钮：{'、'.join(b.text for b in buttons)}。" if buttons else "") + f"别处点一下：{taps[gesture(phase, 0, False, False)]}。长按：{holds[gesture(phase, 0, True, False)]}。"
+            return (f'<figure{name}><div role="img" aria-label="屏幕：{title}">{to_svg(ops).replace("</svg>", zones + "</svg>")}</div>'
+                    f'<figcaption><strong>{title}</strong>{touch}{note}</figcaption></figure>')
+
+        return "\n".join([figure(f"{i} {PHASES[phase]}", phase, ops, notes.get(phase, "")) for i, (phase, ops) in enumerate(zip(Phase, found.values()), 1)]
+                         + [figure("同一支豆子，下一杯", Phase.BEAN_SCAN, self.again[1], "扫完豆袋，先说上次该改什么。", ' id="again"')])
 
     def screens(self) -> str:
         opened = self.number(OPEN_AT)
@@ -198,23 +253,18 @@ class Cup:
     def baseline_summary(self) -> str:
         """Compact side-by-side summary of the 19-moment coach vs 8-moment scale-only baseline."""
         coach, base = self.audit, self.baseline_audit
-        wall_i, hold_i = self.number("wall_pour"), self.number("hold")
-        drained_i, bean_i = self.number("drained"), self.number("bean")
-        adj_i, res_i = self.number("adjusted"), self.number("result")
+        wall_i, jump = self.number("wall_pour"), self.jump
         b_stage3 = next(c for c, _ in reversed(self.baseline_moments) if c.code == "stage")
-
-        def jump(i: int, label: str) -> str:
-            return f'<a href="#cup" data-show="{i}">{escape(label)}</a>'
 
         rows_data = [
             ("总提示数", f"{len(self.moments)} 句", f"{len(self.baseline_moments)} 句", "多出扫豆袋、画面纠错、语音交互与复盘"),
-            ("豆袋与水温", f"{coach['bean']['name']}（{coach['bean']['process']}），{coach['recipe']['temp_c']}", f"未扫豆袋，默认 {base['recipe']['temp_c']}", jump(bean_i, "看扫豆袋")),
-            ("目标水量", f"{coach['recipe']['water_g']:.0f} g（语音修改）", f"{base['recipe']['water_g']:.1f} g（未响应语音）", jump(adj_i, "看改水量")),
-            ("冲壁检测", f"{clock(self.brew_s(self.moments[wall_i][0].t_ms))} 指出水流冲壁", "漏报（无提示）", jump(wall_i, "看冲壁")),
+            ("豆袋与水温", f"{coach['bean']['name']}（{coach['bean']['process']}），{coach['recipe']['temp_c']}", f"未扫豆袋，默认 {base['recipe']['temp_c']}", jump("bean", "看扫豆袋")),
+            ("目标水量", f"{coach['recipe']['water_g']:.0f} g（语音修改）", f"{base['recipe']['water_g']:.1f} g（未响应语音）", jump("adjusted", "看改水量")),
+            ("冲壁检测", f"{clock(self.brew_s(self.moments[wall_i][0].t_ms))} 指出水流冲壁", "漏报（无提示）", jump("wall_pour", "看冲壁")),
             ("第 3 段推迟", f"推迟 {coach['brew']['held_ms'] / 1000:.1f} 秒（液面还高）",
-             f"{base['brew']['held_ms'] / 1000:.1f} 秒（{clock(self.brew_s(b_stage3.t_ms))} / {b_stage3.t_ms} ms 直接催注）", jump(hold_i, "看推迟")),
-            ("滴干判断", f"{clock(coach['brew']['drained_s'])} 识别滴完", "未检测", jump(drained_i, "看滴干")),
-            ("下一杯建议", coach["next_cup"], base["next_cup"], jump(res_i, "看建议")),
+             f"{base['brew']['held_ms'] / 1000:.1f} 秒（{clock(self.brew_s(b_stage3.t_ms))} / {b_stage3.t_ms} ms 直接催注）", jump("hold", "看推迟")),
+            ("滴干判断", f"{clock(coach['brew']['drained_s'])} 识别滴完", "未检测", jump("drained", "看滴干")),
+            ("下一杯建议", coach["next_cup"], base["next_cup"], jump("result", "看建议")),
         ]
         body = [(escape(k), escape(c), escape(b), note) for k, c, b, note in rows_data]
         return ('<div class="card baseline-summary base-only">'
@@ -334,25 +384,6 @@ class Cup:
         phase = "扫豆袋" if call["t_ms"] < self.start_ms else "复盘"
         return f"{phase} {call['t_ms'] / 1000:.1f}s"
 
-    def call_summary(self, call: dict) -> str:
-        role, result = call["role"], call["result"]
-        if role == "ocr":
-            return f"{result['name']}，{result['process']}" if result.get("name") else "什么都没认出来"
-        if role == "vision":
-            return looked(result)
-        if role == "bed":
-            return bed_line(BedReport(**result))
-        if role == "omni":
-            return f"“{result['said']}” → {result['text']}"
-        said = result.get("raw") or self.said.get(call["t_ms"], "")
-        if result.get("name") == "set_water":
-            return f"“{said}” → 改水量 {result['value']:.0f} 克"
-        if result.get("name"):
-            return f"“{said}” → {result['name']}"
-        if result.get("verdict"):
-            return f"“{said}” → {result['verdict']}"
-        return f"“{said}”"
-
     def numbers(self) -> str:
         gate, suppressed, all_calls = self.audit["vision_gate"], self.audit.get("suppressed", {}), self.audit["model_calls"]
         sent_vision, rejected_total = sum(gate["calls"].values()), sum(gate["rejected"].values())
@@ -372,7 +403,7 @@ class Cup:
             escape(self.call_when(c)),
             f"<code>{escape(c['role'])}</code>",
             reason_html(c["reason"]),
-            escape(self.call_summary(c)),
+            escape(summary(c, self.said)),
             f"{c['result']['confidence']:.2f}" if "confidence" in c["result"] else "—",
             f"{c['latency_ms']} ms",
         ) for c in all_calls]
@@ -495,7 +526,8 @@ def benchmark_parts(result: dict) -> dict[str, str]:
 
 def build() -> dict[Path, str]:
     """Every generated file and what it should hold."""
-    cup = Cup()
+    cup, result = Cup(), json.loads(RESULT.read_text(encoding="utf-8"))
+    found = screens(cup.records, DEMO.parent, measure=stdlib_measure)
     opened = cup.number(OPEN_AT)
     moment_meta = []
     for cue, phase, _ in cup.moments:
@@ -517,11 +549,11 @@ def build() -> dict[Path, str]:
     parts = {"count": str(len(cup.moments)), "opened_pos": f"{opened + 1} / {len(cup.moments)}",
              "baseline_count": str(len(cup.baseline_moments)), "baseline_summary": cup.baseline_summary(),
              "screens": cup.screens(), "why": cup.why(), "cues": cup.cues(), "story": cup.story(), "chart": cup.chart(),
-             "numbers": cup.numbers(), "models": cup.models(), "version": __version__, "data": json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")}
-    parts |= benchmark_parts(json.loads(RESULT.read_text(encoding="utf-8")))
+             "numbers": cup.numbers(), "models": cup.models(), "gallery": cup.gallery(found), "matrix": cup.matrix(result), "version": __version__, "data": json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")}
+    parts |= benchmark_parts(result)
     page = Path(__file__).with_name("showcase.html").read_text(encoding="utf-8")
     page = re.sub(r"\{\{(\w+)\}\}", lambda slot: parts[slot[1]], page)
-    return {PAGE: page} | {HUD / f"{name}.svg": to_svg(ops) + "\n" for name, ops in screens(cup.records, DEMO.parent, measure=stdlib_measure).items()}
+    return {PAGE: page} | {HUD / f"{name}.svg": to_svg(ops) + "\n" for name, ops in found.items()}
 
 
 def _unpacked(text: str) -> str:

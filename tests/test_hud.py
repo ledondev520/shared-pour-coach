@@ -21,10 +21,10 @@ from shared_pour_coach.engine.jobs import ReplayJobs
 from shared_pour_coach.engine.review import Score, next_cup
 from shared_pour_coach.hal import display
 from shared_pour_coach.hal.camera import render_scene
-from shared_pour_coach.hal.display import (Box, HEIGHT, WIDTH, FileDisplay, FramebufferDisplay, HudView, Label, layout, open_display, render, to_html, to_raster,
-                                           to_svg)
+from shared_pour_coach.hal.display import (Box, HEIGHT, WIDTH, FileDisplay, FramebufferDisplay, HudView, Label, button_at, layout, open_display, render, to_html,
+                                           to_raster, to_svg, touch_buttons)
 from shared_pour_coach.hal.pixels import Raster, read_ppm, rgb, text_width
-from shared_pour_coach.models import Action, BeanCard, BedReport, BrewObservation, Phase, TasteNote
+from shared_pour_coach.models import TASTE_WORDS, Action, BeanCard, BedReport, BrewObservation, Phase, TasteNote
 from shared_pour_coach.providers import minicpm_openai
 from shared_pour_coach.providers.offline import OfflineProvider, _reply
 
@@ -58,6 +58,15 @@ VIEWS = {
                       bed=BedReport("tilted", "high", "clogged", confidence=0.9)),
     "review_plain": HudView(Phase.POST_BREW_REVIEW, "正在看粉床", recipe=THREE, weight_g=240, timer_s=151),
 }
+# The same screens as the engine fills them on a machine with a touch panel, a microphone and a camera.
+CREDIT = "离线代 MiniCPM-V-4.7-1B · 液面高，推迟 12 秒"
+VIEWS |= {f"{name}_touch": replace(VIEWS[name], buttons=touch_buttons(VIEWS[name].phase, can_listen=True), history="上次偏酸，研磨细半格 · 最佳 13/15", credit=credit)
+          for name, credit in (("idle", ""), ("idle_long", ""), ("idle_empty", ""), ("scan", ""), ("scan_long", "离线代 MiniCPM-OCR-1.0"),
+                               ("dose", ""), ("dose_locked", "离线代 MiniCPM-OCR-1.0 · 按处理法选配方"), ("dose_max", ""),
+                               ("review", "离线代 MiniCPM-V-4.7-35B-A3B · 看过粉床"), ("review_plain", ""))}
+VIEWS |= {f"{name}_eye": replace(VIEWS[name], eye=eye, eye_level=level, credit=CREDIT if level != "off" else "")
+          for name, eye, level in (("pour", "冲壁纠偏", "act"), ("fast", "视觉正常", "ok"), ("rest", "仅按秤走", "off"), ("hold", "高液面停", "act"), ("blind", "仅按秤走", "off"))}
+VIEWS["review_sour"] = replace(VIEWS["review_touch"], taste="sour_weak")
 
 
 def _contrast_ratio(first: str, second: str) -> float:
@@ -82,6 +91,13 @@ def _is_background_box(op: Box) -> bool:
     return op.color == display.CARD
 
 
+def _holds_its_own_text(op: Box, text: tuple, view: HudView) -> bool:
+    """A button or the badge may carry a label, but only entirely inside its border."""
+    plates = [Box(b.x, b.y, b.w, b.h, "") for b in view.buttons] + ([display.EYE] if view.eye else [])
+    return (any((op.x, op.y, op.w, op.h) == (p.x, p.y, p.w, p.h) for p in plates)
+            and op.x + 4 <= text[0] and text[2] <= op.x + op.w - 4 and op.y + 4 <= text[1] and text[3] <= op.y + op.h - 4)
+
+
 class LayoutTest(unittest.TestCase):
     def test_every_screen_fits_and_nothing_overlaps(self):
         self.assertEqual({v.phase for v in VIEWS.values()}, set(Phase))
@@ -104,6 +120,8 @@ class LayoutTest(unittest.TestCase):
                     self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (name, a, b))
             for text_box in texts:
                 for fg_box, op in fg_boxes:
+                    if _holds_its_own_text(op, text_box, view):
+                        continue
                     self.assertFalse(text_box[0] < fg_box[2] and fg_box[0] < text_box[2] and text_box[1] < fg_box[3] and fg_box[1] < text_box[3],
                                      (name, text_box, op))
 
@@ -146,6 +164,13 @@ class LayoutTest(unittest.TestCase):
         for level, (fill, ink) in display.BANNER.items():
             ratio = _contrast_ratio(ink, fill)
             self.assertGreaterEqual(ratio, 4.5, f"banner {level}: {ink} on {fill} = {ratio:.2f}:1")
+        for label, fg, bg, least in (("button border on paper", display.OLIVE, display.PAPER, 3.0), ("button border on card", display.OLIVE, display.CARD, 3.0),
+                                     ("main button on paper", display.GREEN, display.PAPER, 3.0), ("button text", display.INK, display.CARD, 4.5),
+                                     ("main button text", display.WHITE, display.GREEN, 4.5), ("credit line", display.MUTED, display.PAPER, 4.5),
+                                     ("last cup's lesson", display.AMBER, display.CARD, 4.5),
+                                     *((f"badge {k}", display.WHITE, v, 4.5) for k, v in display.EYE_COLORS.items()),
+                                     *((f"badge {k} on paper", v, display.PAPER, 3.0) for k, v in display.EYE_COLORS.items())):
+            self.assertGreaterEqual(_contrast_ratio(fg, bg), least, label)
 
     def test_stdlib_measure_preserves_cjk_and_pads_latin(self):
         self.assertEqual(display.stdlib_measure("埃塞俄比亚古吉", 32), text_width("埃塞俄比亚古吉", 32))
@@ -419,6 +444,55 @@ class LayoutTest(unittest.TestCase):
                             if isinstance(op, Label) and op.y >= display.BANNER_Y]
             self.assertFalse(any(line.endswith("…") for line in banner_lines), (source, text, banner_lines))
             self.assertEqual("".join(banner_lines), text, (source, text, banner_lines))
+
+
+class TouchButtonsTest(unittest.TestCase):
+    def test_buttons_are_big_enough_apart_and_above_the_banner(self):
+        for phase in Phase:
+            for scan in (True, False):
+                for listen in (True, False):
+                    buttons = touch_buttons(phase, can_scan=scan, can_listen=listen)
+                    self.assertEqual(bool(buttons), phase is not Phase.BREWING, phase)  # a splash must not steer a brew
+                    actions = [b.action for b in buttons]
+                    self.assertTrue(scan or phase is Phase.BEAN_SCAN or "scan" not in actions, phase)  # no model, no label reading
+                    self.assertEqual("listen" in actions, listen and phase is Phase.IDLE)
+                    for b in buttons:
+                        self.assertTrue(2 <= len(b.text) <= 4 and b.w >= 100 and b.h >= 60, b)  # 13 px are a millimetre
+                        self.assertTrue(24 <= b.x and b.x + b.w <= 616 and b.y + b.h <= display.BANNER_Y - 12, b)
+                    for a, b in zip(buttons, buttons[1:]):
+                        self.assertGreaterEqual(b.x - (a.x + a.w), 16)
+
+    def test_taste_buttons_leave_no_dead_strip_between_them(self):
+        """Beside a taste button a tap would mean "next cup" and throw the review away."""
+        buttons = touch_buttons(Phase.POST_BREW_REVIEW)
+        self.assertEqual([(b.action, b.text) for b in buttons], [(f"taste:{k}", v) for k, v in TASTE_WORDS.items()])
+        self.assertTrue(all(b.w >= 180 and b.h >= 120 for b in buttons))
+        for y in (buttons[0].y - 8, buttons[0].y + buttons[0].h // 2, buttons[0].y + buttons[0].h + 8):
+            hits = [button_at(buttons, x, y).action for x in range(4, 636)]
+            self.assertEqual(sorted(set(hits), key=hits.index), [b.action for b in buttons])
+        for x, y in ((320, 100), (320, 300), (320, 400)):
+            self.assertIsNone(button_at(buttons, x, y))
+
+    def test_the_chosen_taste_lights_up(self):
+        def filled(view: HudView) -> list[str]:
+            ops = layout(view)
+            return [b.text for b in view.buttons if Box(b.x, b.y, b.w, b.h, display.GREEN, 16) in ops]
+        self.assertEqual((filled(VIEWS["review_touch"]), filled(VIEWS["review_sour"])), ([], ["偏酸"]))
+        self.assertEqual(filled(VIEWS["idle_touch"]), ["开始"])
+
+    def test_the_last_cups_lesson_replaces_the_freshness_label(self):
+        texts = [op.text for op in layout(replace(VIEWS["idle_touch"], bean=replace(BEAN3, freshness="黄金赏味峰"))) if isinstance(op, Label)]
+        self.assertIn("上次偏酸，研磨细半格 · 最佳 13/15", texts)
+        self.assertNotIn("黄金赏味峰", texts)
+
+    def test_the_badge_tells_what_the_camera_is_worth(self):
+        for name, color in (("pour_eye", display.RED), ("fast_eye", display.GREEN), ("rest_eye", display.MUTED), ("hold_eye", display.RED)):
+            ops = layout(VIEWS[name])
+            self.assertIn(replace(display.EYE, color=color), ops, name)
+            self.assertIn(VIEWS[name].eye, [op.text for op in ops if isinstance(op, Label)], name)
+        ambers = [op for op in layout(VIEWS["hold_eye"]) if isinstance(op, Box) and op.y < display.BANNER_Y and op.color == display.AMBER]
+        self.assertEqual(len(ambers), 1)  # still only the hold badge
+        self.assertIn(CREDIT, [op.text for op in layout(VIEWS["pour_eye"], measure=display.stdlib_measure) if isinstance(op, Label)])  # not cut short
 
 
 class BackendsTest(unittest.TestCase):

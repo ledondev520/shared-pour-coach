@@ -14,11 +14,11 @@ A hands-free pour-over coach for the PineaCAM, built on MiniCPM. [English summar
 
 | 阶段 | 冲煮者 | 教练 | 用到的模型 |
 |---|---|---|---|
-| 待机 `IDLE` | 点一下屏幕 | 显示吧台当前的豆子和配方 | |
+| 待机 `IDLE` | 点“开始”或“扫豆袋” | 显示吧台当前的豆子和配方，冲过的豆子再加一行上次的结论 | |
 | 扫豆袋 `BEAN_SCAN` | 把豆袋放进画面 | 读出豆名、产地、处理法、烘焙日期。没有配方的豆子按处理法给一份默认配方 | MiniCPM-OCR |
 | 称粉 `PREP_DOSE` | 倒粉 | 5 到 45 克稳住 1.2 秒就锁定，按粉量换算水量。冲滤纸的水不会被当成粉 | |
 | 冲煮 `BREWING` | 注水、随口提问 | 提前 2 秒报下一段。秤和画面对得上才纠错。液面还高就推迟下一段 | MiniCPM-V 1B、MiniCPM-o、MiniCPM5 |
-| 复盘 `POST_BREW_REVIEW` | 给镜头看粉床，说一句口感 | 闷蒸、稳流、收尾三项分数，加上下一杯怎么改 | MiniCPM-V 35B、MiniCPM5 |
+| 复盘 `POST_BREW_REVIEW` | 给镜头看粉床，点“偏酸”“均衡”“偏苦”，或者说一句口感 | 闷蒸、稳流、收尾三项分数，加上下一杯怎么改 | MiniCPM-V 35B、MiniCPM5 |
 
 秤一开始计时，教练就进入冲煮阶段，不管当时停在哪一步。
 
@@ -35,6 +35,12 @@ A hands-free pour-over coach for the PineaCAM, built on MiniCPM. [English summar
 | 冲完后粉床偏斜、挂壁、细粉堵塞 | 看不出 | 湿粉床 | 决定下一杯改研磨还是改注水 |
 
 示例的那一杯里，第 3 段该注水时画面显示液面还高，教练把它推迟了 9.4 秒。同一份记录拿掉摄像头，教练就不会推迟，也指不出水冲到了滤纸。`tools/check_demo.py` 每次都会核对这一点。
+
+这些判断也写在屏幕上。冲煮时，顶部的标记显示“视觉正常”“冲壁纠偏”“高液面停”或“仅按秤走”，下面一行写明是哪个模型、让教练做了什么。用离线规则代答时，那一行以“离线代”开头。
+
+### 这一杯教下一杯
+
+每冲完一杯，配方、实测、粉床、口感和分数都存进本机的 `runs/coach.sqlite3`。下次扫到同一支豆子，教练先说上次该改什么，例如“上次偏酸，研磨细半格”，待机屏幕上也看得到。半途取消的杯子留在历史里，但不参与建议。数据库坏了或写不进去，只在终端提示一次，不影响冲煮。
 
 ## 先离线跑一遍
 
@@ -58,7 +64,11 @@ python3 -m shared_pour_coach replay  # 只看示例的那一杯：什么时候�
 | `python3 -m shared_pour_coach eval` | 跑 57 个合成场景。加 `--only 场景` 只看一个 |
 | `python3 -m shared_pour_coach render-hud` | 把五个界面画成 PPM、PNG、SVG 和 HTML |
 | `python3 -m shared_pour_coach fetch-status` | 读一次吧台状态接口，只读 |
-| `python3 -m shared_pour_coach live` | 真实冲煮，默认 dry-run |
+| `python3 -m shared_pour_coach serve-web --sandbox` | 在浏览器里点着冲一杯，不要硬件。打开 <http://127.0.0.1:8766/> |
+| `python3 -m shared_pour_coach export-submission` | 按 S2 投稿表的问题导出四段文字。加 `--out 文件` 存下来，`.json` 结尾就存 JSON |
+| `python3 -m shared_pour_coach warm-tts` | 提前合成 24 句固定提示，要 Key。加 `--dry-run` 只看缓存里有哪几句 |
+| `python3 tools/compare_models.py` | 用同一批画面比较 V 1B 和 V 35B 的耗时和分歧，要 Key。加 `--offline` 只检查工具本身 |
+| `python3 -m shared_pour_coach live` | 真实冲煮，默认 dry-run。加 `--web` 同时开网页控制台 |
 | `python3 -m shared_pour_coach serve-tools` | 给 O5 Harness 用的本机工具服务 |
 
 ## 架构
@@ -134,6 +144,18 @@ python3 -m shared_pour_coach live --camera 0 --display runs/screen --mic touch -
 用浏览器打开 `runs/screen/index.html` 看 HUD。在终端里打 `scan`、`start`、`next`、`cancel` 代替触摸，打 `listen` 再对着麦克风说话，或者直接打一句话。秤默认从网站读，自己有蓝牙就用 `--scale ble`。
 
 没有 Key 时用 `--provider none --camera none`，只按秤和时间提醒。
+
+### 网页控制台
+
+一个页面，电脑和手机宽度都能用：当前的屏幕（可以点）、秤的读数、每次模型调用看到了什么和改变了什么、历史和分数曲线、审计记录、投稿文字。
+
+| 命令 | 背后是什么 |
+|---|---|
+| `serve-web --sandbox` | 示例的那一杯，离线规则代答。冲第二杯就能看到上一杯的结论。关掉就忘 |
+| `live --web` | 正在冲的这一杯，包括摄像头和真实模型的判断 |
+| `serve-web` | 只读跟随吧台网站上的秤，没有摄像头 |
+
+默认地址是 `http://127.0.0.1:8766/`，只有本机打得开。从别的电脑看板子上的 `live --web`，用 `ssh -L 8766:127.0.0.1:8766 root@<板子IP>`。
 
 ## 松果 CAM 上板清单
 
@@ -249,11 +271,20 @@ systemctl start launcher.service
 
 ### 触摸怎么用
 
+| 界面 | 按钮 |
+|---|---|
+| 待机 | “开始”“扫豆袋”，开了 `--mic` 时还有“问教练” |
+| 扫豆袋、称粉 | “重扫”“开始” |
+| 冲煮 | 没有按钮，点了没有反应，免得误触 |
+| 复盘 | “偏酸”“均衡”“偏苦”。点完马上改下一杯的建议并存下来，点错了再点一次 |
+
+按钮边缘外一两毫米也算点中。没接模型时不显示“扫豆袋”和“重扫”。不点按钮，用手势也行：
+
 | 手势 | 作用 |
 |---|---|
-| 点一下 | 开始，或进入下一步。冲煮时点了没有反应，免得误触 |
+| 点空白处 | 开始，或进入下一步 |
 | 点下方横条 | 说话（开了 `--mic` 时） |
-| 长按 | 待机和称粉时扫豆袋；冲煮时提前结束，进入复盘；其他时候取消 |
+| 长按空白处 | 待机和称粉时扫豆袋；冲煮时提前结束，进入复盘；其他时候取消 |
 
 ## 接进 O5 Harness
 
@@ -322,14 +353,18 @@ python3 skill/cli.py fetch_bar_status
 
 withkeya.com 的写入接口不需要登录，所以防误写只能靠本机这两道开关。没有打开时，本来要发的内容记在 `runs/outbox.jsonl`。有两样东西从来不发：已有笔记的 `notes`（服务器会覆盖别人写的字）和评论（会触发付费的 AI 回复）。
 
+网页控制台没有登录，默认只听 127.0.0.1，并且拒绝别的网站借浏览器发来的操作。它不能去皮、停表，也不能打开上面的开关。`serve-web --host` 换成别的地址之后，同一个网络里的人都能看、能点。
+
 其他环境变量：`SHARED_POUR_URL`（吧台网站地址，同时作用于状态读取和笔记写入，默认 `https://withkeya.com/coffee`）、`SHARED_POUR_SPEAKER` 和 `SHARED_POUR_MIC`（ALSA 设备名）、`SHARED_POUR_CACHE`（预存语音的目录）、`SHARED_POUR_FONT`（HUD 字体）。
 
 ## 已验证和未验证
 
 | 内容 | 状态 |
 |---|---|
-| BOOKOO 解码、称粉锁定、状态机、融合、HUD、审计、Skill、工具服务 | 单元测试通过：Linux x86_64，Python 3.10 和 3.12 |
-| 示例回放、57 个合成场景 | 可重复，两个 Python 版本结果逐字节相同 |
+| BOOKOO 解码、称粉锁定、状态机、融合、HUD、审计、Skill、工具服务 | 单元测试通过：Linux x86_64，Python 3.12。3.10 上跑过较早的版本 |
+| 触摸按钮、冲煮记忆、网页控制台、投稿导出、`warm-tts`、`compare_models.py` | 单元测试通过：Linux x86_64，Python 3.12。3.10 只核对过用到的语法和标准库 |
+| 网页控制台的页面 | 在 Chrome 里点过沙盒，宽 1280 和 390 像素 |
+| 示例回放、57 个合成场景 | 可重复。较早的版本在 Python 3.10 和 3.12 上结果逐字节相同 |
 | withkeya.com 状态接口 | 真实读取过，只读 |
 | MAP 对话、语音 SSE、实时语音 WebSocket | 只对过本机的模拟服务器 |
 | 松果 CAM 的摄像头、屏幕、触摸、录音、播放、按键 | 只对过模拟的 MaixPy 接口 |
@@ -346,14 +381,19 @@ shared_pour_coach/
   engine/      状态机、称粉锁定、FrameGate、CoachFusionGuard、评分
   hal/         秤、摄像头、声音、屏幕、板子（占用标记、触摸、按键）
   providers/   MiniCPM 接口、实时语音、离线规则、回复解析
+  web/         网页控制台的页面
   session.py   回放和实时两种主循环
+  store.py     冲煮记忆，本机 SQLite
+  web_server.py  网页控制台的接口和沙盒
+  evidence.py  每次模型调用改变了什么
+  submission.py  投稿文字，由示例和评测结果生成
   harness.py   Skill 和 O5 Harness 共用的工具
   sync.py      吧台笔记同步，默认 dry-run
 eval/          合成场景、评测、示例记录
 skill/         Skill 入口和清单
 harness/       O5 Harness 配置模板
 packaging/     松果 CAM 应用包
-tools/         一键核对、演示页和字库的生成脚本
+tools/         一键核对、模型比较、演示页和字库的生成脚本
 docs/          架构、90 秒演示脚本、演示页、HUD 图
 ```
 
@@ -369,6 +409,8 @@ python3 -m unittest discover -s tests
 shared-pour-coach watches a pour-over through the PineaCAM's camera, reads a BOOKOO Themis Ultra scale at 10 Hz, and speaks one short sentence only when it helps. It walks through five phases: idle, bean-bag scan, dose lock, brewing, review.
 
 - **What MiniCPM adds.** The scale only knows how much water went in. MiniCPM-V sees where the stream lands, how high the slurry stands and what the bed looks like. Its judgement changes the next step: a pour is held back while the slurry is still high.
+- **What it remembers.** Every finished cup goes into a local SQLite file. Scan the same beans again and the coach opens with what the last cup taught, for example to grind half a step finer.
+- **Click through a brew.** `python3 -m shared_pour_coach serve-web --sandbox` opens a console on `http://127.0.0.1:8766/` with the device screen, every model call and what it changed. No hardware needed.
 - **Try it offline.** `python3 tools/check_demo.py` needs Python 3.10+ and nothing else. It runs the tests, replays a demo cup, reruns the benchmark and checks the showcase page, `docs/sample/index.html` (open it locally).
 - **Safe by default.** `live` is a dry run: no scale commands, no writes to the public notebook.
 - **What is not proven yet.** Benchmark scenes are synthetic and a rule-based stand-in answers for the models. The numbers check the offline harness, not MiniCPM's accuracy and not live PineaCAM hardware. No real board, MAP endpoint or Bluetooth scale has been connected so far.

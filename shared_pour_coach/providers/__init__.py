@@ -6,6 +6,16 @@ from dataclasses import dataclass
 
 from ..models import Action, BeanCard, BedReport, BrewObservation, FramePacket, TasteNote
 
+MODELS = {
+    "ocr": "MiniCPM-OCR-1.0",
+    "ocr_assist": "MiniCPM-V-4.7-1B",  # reads a label again when the OCR model was unsure; "none" turns it off
+    "vision": "MiniCPM-V-4.7-1B",
+    "bed": "MiniCPM-V-4.7-35B-A3B",
+    "omni": "minicpm-o5-realtime",
+    "router": "MiniCPM5-2B",
+    "tts": "VoxCPM2",
+}
+
 
 class ProviderError(RuntimeError):
     """No usable answer. The engine logs it and keeps coaching by scale."""
@@ -30,6 +40,10 @@ class Provider:
     name = ""
     models: dict[str, str] = {}
     latency_ms: dict[str, int] = {}  # simulated model time; only the replay clock uses it
+
+    def credit(self, role: str) -> str:
+        """Who did this, the way the screen names it."""
+        return self.models.get(role, "")
 
     def scan_bean(self, frame: FramePacket) -> BeanCard:
         """MiniCPM-OCR: bean bag or roast card to structured fields."""

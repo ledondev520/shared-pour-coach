@@ -29,6 +29,7 @@ section { padding: 32px 0 8px; }
 code { font: 0.92em var(--mono); overflow-wrap: anywhere; }
 a { color: var(--green); }
 :focus-visible { outline: 3px solid var(--scale); outline-offset: 2px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-weight: 600; }
 .limits { margin: 20px 0 0; padding: 4px 0 4px 20px; border-left: 4px solid var(--amber); }
 .limits p:last-child { margin: 0; color: var(--muted); }
 
@@ -79,6 +80,13 @@ time { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400
 .warn { align-self: center; padding: 0 6px; border: 1.5px solid var(--amber); border-radius: 4px; font-size: 12px; font-weight: 400; }
 .diff-dot { align-self: center; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: var(--muted); font-size: 11px; font-weight: 400; }
 
+.gallery { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.gallery figure { margin: 0; }
+.gallery svg { display: block; width: 100%; height: auto; border: 6px solid var(--ink); border-radius: 12px; background: var(--ink); }
+.gallery .zone { fill: none; stroke: var(--amber); stroke-width: 3; stroke-dasharray: 9 6; }
+.gallery figcaption { padding: 8px 2px 0; font-size: 14px; color: var(--muted); }
+.gallery figcaption strong { display: block; color: var(--ink); font-size: 15px; }
+
 .scroll { overflow-x: auto; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
 .plot { position: relative; min-width: 760px; }
@@ -125,6 +133,13 @@ tbody th { font-weight: 600; }
 .models { min-width: 820px; }
 .models td:nth-child(2) { white-space: nowrap; }
 .wide { min-width: 820px; }
+.matrix { margin-bottom: 20px; font-size: 14px; }
+.matrix th:first-child { width: 24%; }
+.matrix td:nth-child(3) { width: 22%; }
+.matrix td:nth-child(4) { width: 20%; }
+.matrix q { font-size: 13px; font-weight: 400; color: var(--muted); }
+.proof { display: inline-block; padding: 0 7px; border: 1.5px solid var(--sage); border-radius: 4px; background: var(--card); font-size: 12px; white-space: nowrap; }
+.proof.todo { border-color: var(--amber); }
 .skills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 20px; padding: 0; list-style: none; }
 .skills li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid var(--line);
   border-radius: 6px; background: var(--card); font-size: 14px; }
@@ -185,7 +200,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <header>
   <h1>分杯教练离线演示</h1>
   <p>一杯手冲，从扫豆袋到下一杯怎么改。点任意一句提示，看那一刻的屏幕、秤和画面。</p>
-  <aside class="limits">
+  <nav aria-label="本页内容"><a href="#s2">对照赛事要求</a><a href="#gallery">五个触屏界面</a><a href="#benchmark">评测</a><a href="#check">自己跑一遍</a></nav>
+  <aside class="limits" id="limits">
     <p>秤的数据和画面都是合成的，MiniCPM 的位置由一套固定规则代答，延迟也是模拟值。这一页能证明教练的流程：什么时候看画面，信不信看到的，该不该开口。真实 MiniCPM 认得准不准、在松果 CAM 上跑得顺不顺，要等真机测过才知道。</p>
     <p lang="en">Offline harness only: the scale data and pictures are synthetic, and fixed rules answer in MiniCPM's place. No live model and no PineaCAM hardware was involved.</p>
   </aside>
@@ -224,6 +240,14 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
   </div>
 </section>
 
+<section id="gallery">
+  <h2>640 × 480 五阶段触控屏图鉴</h2>
+  <p>都是代码画出来的屏幕，不是实拍。虚线框是按钮的位置，真屏上没有。手湿点偏一毫米，也算点中。</p>
+  <div class="gallery">
+{{gallery}}
+  </div>
+</section>
+
 <section id="curves">
   <h2>秤知道注了多少水，画面知道水流到了哪里</h2>
   <p>{{story}}</p>
@@ -245,7 +269,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
         <div><i class="saw"></i><b id="tip-seen"></b></div>
       </div>
     </div></div>
-    <details><summary>用表格看这些数</summary>
+    <details id="numbers"><summary>用表格看这些数</summary>
 {{numbers}}
     </details>
   </div>
@@ -267,7 +291,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
   </div>
   <p style="margin-top: 16px">{{gate}}</p>
 {{skills}}
-  <h3>没做到的</h3>
+  <h3 id="faults">没做到的</h3>
 {{faults}}
   <h3>{{total}} 个合成场景逐个看</h3>
   <div class="filters" role="region" aria-label="场景筛选">
@@ -299,6 +323,14 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
   <p class="filter-empty" id="filter-empty" hidden>当前筛选条件下没有匹配的场景。</p>
 </section>
 
+<section id="s2">
+  <h2>MiniCPM 火种计划 S2 参赛条目自检矩阵</h2>
+  <p>引号里是赛事页面的原文，其余是我们的自检。标着“还要真机”的，这一页证明不了。</p>
+  <div class="scroll">
+{{matrix}}
+  </div>
+</section>
+
 <section id="check">
   <h2>自己跑一遍</h2>
   <p>只要 Python 3.10 以上。不用装依赖，不用硬件，不用联网，也不用 Key。</p>
@@ -306,6 +338,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 cd shared-pour-coach
 python3 tools/check_demo.py</pre>
   <p>它会跑单元测试，回放这杯咖啡，重做评测，再核对这一页是不是由现在的代码生成。</p>
+  <p>想自己点一杯，就打开本机的网页沙盒。它只听 127.0.0.1，也不用硬件和 Key：</p>
+  <pre>python3 -m shared_pour_coach serve-web --sandbox</pre>
 </section>
 </main>
 <footer>分杯教练 {{version}}。本页由 <code>tools/build_showcase.py</code> 生成，不加载任何外部文件。</footer>
@@ -389,6 +423,7 @@ function away() {
 document.addEventListener("click", event => {
   const target = event.target.closest("[data-show]");
   if (target) show(target.dataset.show);
+  if (event.target.closest('a[href="#numbers"]')) byId("numbers").open = true;
 });
 prevBtn.addEventListener("click", () => { if (current > 0) show(current - 1); });
 nextBtn.addEventListener("click", () => { if (current < data.cues.length - 1) show(current + 1); });

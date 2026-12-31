@@ -10,11 +10,14 @@ from pathlib import Path
 
 from support import ROOT, Reply, environment, http_server, status
 
+from scenarios import BEAN3, THREE, brew
 from shared_pour_coach.hal import clock_ms
 from shared_pour_coach.hal.scale import STOP_TIMER, TARE, StatusPoller, decode, encode_powder, encode_weight
 from shared_pour_coach.harness import HARNESS, PORT, SKILL, Toolbox, ToolServer, o5_config, problem
 from shared_pour_coach.providers import ProviderError
 from shared_pour_coach.providers.offline import OfflineProvider
+from shared_pour_coach.session import run_replay
+from shared_pour_coach.store import BrewStore
 
 FIXTURES = ROOT / "eval/fixtures"
 WALL = str(FIXTURES / "wall_pour.json")
@@ -224,6 +227,18 @@ class HarnessToolsTest(Temporary):
             kept = json.loads(outbox.read_text().splitlines()[-1])
             self.assertEqual((kept["state"], kept["path"], kept["body"]), (state, path, {"taste_feedback": "sour_weak"}))
             self.assertIn("有点酸", kept["note"])
+
+    def test_taste_reaches_the_cup_in_memory(self):
+        store, poller = BrewStore(), StatusPoller()
+        self.addCleanup(store.close)
+        box = Toolbox(scale=Scale(), bar=poller, outbox=self.folder / "outbox.jsonl", store=store)
+        said = {"verdict": "sour_weak", "words": "有点酸"}
+        self.assertNotIn("next_cup", box.call("save_taste_feedback", said))  # nothing was brewed yet
+        run_replay(brew(THREE)[0], OfflineProvider(), bean=BEAN3, store=store)
+        got = box.call("save_taste_feedback", said)
+        (cup,) = store.history()
+        self.assertEqual((got["next_cup"], cup["taste"], cup["taste_words"]), (cup["next_cup"], "sour_weak", "有点酸"))
+        self.assertIn("细", got["next_cup"])
 
 
 class ToolServerTest(Temporary):

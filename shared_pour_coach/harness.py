@@ -27,6 +27,7 @@ from .hal.camera import render_scene
 from .hal.scale import STALE_MS, STOP_TIMER, TARE, BarStatus, ScaleSource, StatusPoller
 from .models import BeanCard, BrewObservation, Cue, FramePacket, Recipe, ScaleFrame, Stage
 from .providers import Provider, ProviderError, parse
+from .store import BrewStore
 
 PORT = 8765
 MAX_PICTURE, MAX_BODY = 10_000_000, 64_000
@@ -131,8 +132,8 @@ class Toolbox:
     """`scale` is the live source for the Harness tools; `bar` answers what only the bar's website knows, and may be the same object."""
 
     def __init__(self, provider: Provider | None = None, *, scale: ScaleSource | None = None, bar: StatusPoller | None = None, dry_run: bool = True,
-                 outbox: Path = sync.OUTBOX, session: Path | None = None) -> None:
-        self.provider, self.scale, self.bar = provider, scale, bar or StatusPoller()
+                 outbox: Path = sync.OUTBOX, session: Path | None = None, store: BrewStore | None = None) -> None:
+        self.provider, self.scale, self.bar, self.store = provider, scale, bar or StatusPoller(), store
         self._dry_run, self._outbox = dry_run, outbox
         self._lock, self._newest, self._ticking = threading.Lock(), None, False
         self._session, self._steps, self._engine = session, [], None
@@ -306,7 +307,10 @@ class Toolbox:
         else:
             state = "local"
             sync.keep(sync.Write("", {"taste_feedback": verdict}, f"吧台笔记里没有对应的一杯；原话：{words}"), state, self._outbox)
-        return {"saved": True, "where": f"吧台笔记第 {brew_id} 杯" if state == "sent" else f"只记在本机 {self._outbox}", "state": state}
+        # Only a bean the poller already knows: a model waiting for this answer must not wait for the website as well.
+        cup = self.store and self.store.add_taste(verdict, words, self.bar.status and self.bar.status.bean)
+        return {"saved": True, "where": f"吧台笔记第 {brew_id} 杯" if state == "sent" else f"只记在本机 {self._outbox}", "state": state} | (
+            {"next_cup": cup["next_cup"]} if cup else {})
 
 
 # --- HTTP ----------------------------------------------------------------------------------------

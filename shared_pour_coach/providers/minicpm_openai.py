@@ -23,18 +23,9 @@ from ..engine.fusion import MIN_CONFIDENCE
 from ..hal.pixels import read_ppm
 from ..models import Action, BeanCard, BedReport, BrewObservation, FramePacket, TasteNote
 from ..net import NoRedirect, opener
-from . import Answer, Provider, ProviderError, parse, realtime
+from . import MODELS, Answer, Provider, ProviderError, parse, realtime
 
 BASE_URL = "https://api.modelbest.cn"
-MODELS = {
-    "ocr": "MiniCPM-OCR-1.0",
-    "ocr_assist": "MiniCPM-V-4.7-1B",  # reads a label again when the OCR model was unsure; "none" turns it off
-    "vision": "MiniCPM-V-4.7-1B",
-    "bed": "MiniCPM-V-4.7-35B-A3B",
-    "omni": "minicpm-o5-realtime",
-    "router": "MiniCPM5-2B",
-    "tts": "VoxCPM2",
-}
 # A live observation older than a few seconds is useless, so the live roles give up early.
 TIMEOUT_S = {"ocr": 20, "ocr_assist": 10, "vision": 6, "bed": 25, "router": 6, "tts": 4}
 MAX_REPLY = 8_000_000

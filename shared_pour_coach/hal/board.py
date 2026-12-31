@@ -9,7 +9,7 @@ from contextlib import suppress
 from pathlib import Path
 
 from ..models import Phase
-from .display import BANNER_Y
+from .display import BANNER_Y, button_at, touch_buttons
 
 BUSY_FILE = Path("/maixapp/modelbest/run/busy")  # the only path under /maixapp/modelbest an app may touch
 SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
@@ -103,13 +103,13 @@ class TouchPanel:
 
         self._panel = touchscreen.TouchScreen()
         self._since: int | None = None
-        self._y = 0
+        self.x, self._y = 0, 0  # where the last touch began
 
     def poll(self, now_ms: int) -> tuple[int, bool] | None:
         """(y, long) once per touch: a tap when the finger leaves, a long press as soon as it is long enough."""
-        _, y, pressed = self._panel.read()
+        x, y, pressed = self._panel.read()
         if pressed and self._since is None:
-            self._since, self._y = now_ms, y
+            self._since, self.x, self._y = now_ms, x, y
         elif pressed and self._since >= 0 and now_ms - self._since >= LONG_MS:
             self._since = -1  # told already; wait for the finger to leave
             return self._y, True
@@ -136,3 +136,9 @@ def gesture(phase: Phase, y: int, long: bool, can_listen: bool) -> str:
     if can_listen and y >= BANNER_Y:
         return "listen"
     return {Phase.IDLE: "start", Phase.BREWING: ""}.get(phase, "next")
+
+
+def resolve_touch(phase: Phase, x: int | None, y: int, long_press: bool, can_listen: bool = False, can_scan: bool = True) -> str:
+    """A finger on a button means what the button says, however long it rests there. Anywhere else, or with no x, `gesture` decides."""
+    button = None if x is None else button_at(touch_buttons(phase, can_scan=can_scan, can_listen=can_listen), x, y)
+    return button.action if button else gesture(phase, y, long_press, can_listen)

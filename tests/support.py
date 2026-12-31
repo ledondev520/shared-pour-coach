@@ -1,11 +1,13 @@
 """Local stand-ins: servers on 127.0.0.1, drivers that are not installed here, and commands on PATH."""
 from __future__ import annotations
 
+import ast
 import base64
 import hashlib
 import io
 import json
 import os
+import re
 import socket
 import sys
 import threading
@@ -20,6 +22,10 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "eval"), str(ROOT / "tools")]
 KEY = "test-key-not-real"
+
+if sys.version_info < (3, 11):  # no tomllib yet, and the redline tests read one list from pyproject.toml; unittest loads this file before them
+    sys.modules.setdefault("tomllib", SimpleNamespace(loads=lambda text: {
+        "project": {"dependencies": ast.literal_eval(re.search(r"^dependencies = (\[.*?\])", text, re.M | re.S)[1])}}))
 
 
 def wav(pcm: bytes = b"\1\0" * 480, rate: int = 48_000, streamed: bool = False) -> bytes:

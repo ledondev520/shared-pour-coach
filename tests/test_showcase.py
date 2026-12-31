@@ -57,7 +57,8 @@ class ShowcaseTest(unittest.TestCase):
     def test_it_stands_alone(self):
         self.assertEqual(self.page.open, [])
         for link in self.page.values("src") + self.page.values("href"):
-            self.assertRegex(link, r"^(#cup$|data:image/png;base64,)")
+            self.assertRegex(link, r"^(#[\w-]+$|data:image/png;base64,)")
+            self.assertTrue(link[0] != "#" or link[1:] in self.page.values("id"), link)
         self.assertNotRegex(self.text, r"@import|url\(|\bfetch\(")
         self.assertNotIn("{{", self.text)
         self.assertEqual([name for name, n in Counter(self.page.values("id")).items() if n > 1], [])
@@ -139,6 +140,31 @@ class ShowcaseTest(unittest.TestCase):
         self.assertEqual(len(data["baseline_cues"]), 8)
         for phrase in ("90°C", "92°C", "243.2 g", "220 g", "9.4 秒", "90000 ms", "这杯很稳，照着再来一次", "下杯研磨细半格，水流收在中心"):
             self.assertIn(phrase, self.text)
+
+    def test_the_competition_matrix_points_at_evidence(self):
+        matrix = re.search(r'<section id="s2">(.*?)</section>', self.text, re.S)[1]
+        for words in ("硬件参与，模型贡献明确", "模型的输出须参与后续行动或结果判断", "场景具体，任务结果可验证", "过程可查，材料可复现", "实机边界声明",
+                      "模型相关性", "案例成熟度与质量", "传播价值", "案例创新性"):
+            self.assertIn(words, matrix)
+        rows = re.findall(r'<tr><th scope="row">(.*?)</tr>', matrix, re.S)
+        self.assertEqual(len(rows), 9)
+        for row in rows:
+            self.assertRegex(row, r'href="#[\w-]+"')
+            self.assertRegex(row, r'class="proof( todo)?">(离线可查|还要真机)<')
+        self.assertIn("还要真机", rows[0])  # no board has run this yet
+        self.assertIn("45 次模型调用里，9 次改变了教练的动作", matrix)
+
+    def test_the_gallery_shows_every_phase_and_where_to_touch(self):
+        gallery = re.search(r'<section id="gallery">(.*?)</section>', self.text, re.S)[1]
+        figures = re.findall(r"<figure.*?</figure>", gallery, re.S)
+        self.assertEqual([len(re.findall('class="zone"', figure)) for figure in figures], [2, 2, 2, 0, 3, 2])
+        for figure, words in zip(figures, ("扫豆袋", "MiniCPM-OCR-1.0", "重扫", "冲壁纠偏", "偏酸、均衡、偏苦", "上次偏酸，研磨细半格")):
+            self.assertIn(words, figure)
+            self.assertIn("别处点一下", figure)
+        for name in ("1-idle", "2-bean-scan", "3-prep-dose", "4-brewing", "5-review"):
+            svg = (build_showcase.HUD / f"{name}.svg").read_text(encoding="utf-8")
+            self.assertNotIn("zone", svg)  # the dashed lines belong to the page, not to the screen
+            self.assertIn(build_showcase._unpacked(svg.strip().removesuffix("</svg>")), build_showcase._unpacked(gallery))
 
     def test_benchmark_skills_and_filters_are_rendered(self):
         for skill in ("advice", "answer", "bed", "command", "decision", "fallback", "ocr", "review", "taste"):

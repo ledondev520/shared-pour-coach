@@ -29,6 +29,7 @@ Repository = "https://github.com/ledondev520/shared-pour-coach"
 include = ["shared_pour_coach*"]
 
 [tool.setuptools.package-data]
+shared_pour_coach = ["web/*"]
 "shared_pour_coach.hal" = ["assets/*"]
 
 [tool.setuptools.dynamic]

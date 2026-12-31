@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 
 from shared_pour_coach import cli, harness, net, sync
+from shared_pour_coach import web_server
 from shared_pour_coach.hal import board, display, scale
 from shared_pour_coach.providers import minicpm_openai
 
@@ -90,6 +91,13 @@ class CoachProductRedlineTests(unittest.TestCase):
         parser = cli._parser()
         self.assertIs(parser.parse_args(["live"]).dry_run, True)
         self.assertIs(parser.parse_args(["serve-tools"]).dry_run, True)
+
+    def test_web_console_stays_on_this_machine_by_default(self):
+        args = cli._parser().parse_args(["serve-web"])
+        self.assertEqual((args.host, args.port), ("127.0.0.1", 8766))
+        self.assertIsNone(cli._parser().parse_args(["live"]).web)
+        self.assertEqual(inspect.signature(web_server.WebServer.__init__).parameters["host"].default, "127.0.0.1")
+        self.assertIs(inspect.signature(web_server.LiveConsole.__init__).parameters["dry_run"].default, True)
 
 
 if __name__ == "__main__":
