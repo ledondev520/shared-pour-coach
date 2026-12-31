@@ -389,6 +389,36 @@ class BoardPackageTest(Temporary):
             args = cli._parser().parse_args(main["arguments"]())
             self.assertEqual((args.provider, args.mic, args.dry_run), ("none", "none", True))
 
+    def test_provider_override_with_api_key_gates_default_mic(self):
+        main = self.launcher()
+        for raw, expected_provider, expected_mic in (
+            ("--provider none", "none", "none"),
+            ("--provider=none", "none", "none"),
+            ("--provider offline", "offline", "none"),
+            ("--provider none --provider map", "map", "touch"),
+            ("--provider map --provider none", "none", "none"),
+        ):
+            with environment(MAP_API_KEY=KEY, SHARED_POUR_ARGS=raw):
+                argv = main["arguments"]()
+                args = cli._parser().parse_args(argv)
+            self.assertEqual((args.provider, args.mic), (expected_provider, expected_mic), raw)
+            if expected_provider != "map":
+                self.assertNotIn("--mic", argv, raw)
+
+        # Explicit --mic touch with --provider none is forwarded so live() still rejects it
+        with environment(MAP_API_KEY=KEY, SHARED_POUR_ARGS="--provider none --mic touch"):
+            args = cli._parser().parse_args(main["arguments"]())
+            self.assertEqual((args.provider, args.mic), ("none", "touch"))
+            with mock.patch.object(cli.board, "BusyLock", side_effect=AssertionError("opened")), \
+                    self.assertRaisesRegex(RuntimeError, "--provider map"):
+                cli.live(args)
+
+        # Option parser stops at --
+        self.assertEqual(
+            main["_requested_option"](["--provider", "offline", "--", "--provider", "map"], "--provider"),
+            "offline",
+        )
+
     def test_a_failed_start_is_shown_on_the_screen(self):
         shown = []
         app = mock.Mock(set_exit_msg=lambda code, text: shown.append((code, text)))
