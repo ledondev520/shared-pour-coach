@@ -18,6 +18,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 var(--sans); }
 header, main, footer { max-width: 1200px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px); }
 header { padding-top: 40px; }
@@ -104,6 +105,8 @@ time { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400
 .plot .cue { fill: var(--card); stroke: var(--muted); stroke-width: 2; }
 .plot .cue.alert { fill: var(--amber); stroke: var(--amber); }
 .plot .base-cue { fill: var(--card); stroke: var(--scale); stroke-width: 2; }
+.plot .scrubber { fill: transparent; }
+.plot .scrubber:focus-visible { outline: 3px solid var(--scale); outline-offset: 2px; }
 .plot .hit { fill: transparent; cursor: pointer; }
 .plot .hit:focus-visible { outline: 3px solid var(--scale); outline-offset: 2px; stroke: var(--scale); stroke-width: 2.5; fill: rgb(37 125 224 / 0.14); }
 .plot .hit.active { stroke: var(--ink); stroke-width: 1.5; fill: rgb(41 46 37 / 0.08); }
@@ -740,10 +743,10 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 </svg></div>
     <div class="stepper" id="stepper" role="group" aria-label="按顺序切换提示">
       <button type="button" id="prev-moment" aria-label="上一条提示">上一条</button>
-      <span id="step-pos" aria-live="polite">9 / 19</span>
+      <span id="step-pos">9 / 19</span>
       <button type="button" id="next-moment" aria-label="下一条提示">下一条</button>
     </div>
-    <div class="mobile-why" id="mobile-why" aria-live="polite">
+    <div class="mobile-why" id="mobile-why">
       <div class="mobile-why-bar">
         <div class="mobile-why-text">
           <p id="m-rule"></p>
@@ -755,7 +758,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
     </div>
     <figcaption>松果 CAM 的 2.4 寸屏，640 × 480。实物只有 49 × 37 毫米，手又占着，所以一屏只放一件大事。</figcaption>
   </figure>
-  <div class="why" aria-live="polite">
+  <div class="why">
 <div data-moment="0" hidden><p>点了屏幕上的“扫豆袋”。</p><div class="baseline-diff base-only diverged"><span class="diff-tag">分歧</span><strong>仅秤基线：</strong>无动作：仅秤基线不扫豆袋，沿用默认水温 92°C。</div></div>
 <div data-moment="1" hidden><img alt="当时送给模型的合成画面" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAADwCAIAAAD+Tyo8AAAENElEQVR4nO3bsa0UWBBFQSLBJgAMYiAGEiQDXLLYFNbbEEjhCbV6+3yVVH7PjO4Z73368f0bEPXpf/8EwF8TMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwiYD/u/ff4ApAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIexiwF+/fH4x9RP8/vXzxdS55W/HxyZgARMmYAETJmABEyZgARMmYAETJmABEyZgARMmYAETJmABEyZgARMmYAETdjFg4JGAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIuxjw8uuCQY8PFaYeM0R/JQYJeJKAWSbgSQJmmYAnCZhlAp4kYJYJeJKAWSbgSQJmmYAnCZhlAp4kYJYJeJKAWSbgSQJmmYAnCZhlFwMGHgkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAb++QJg6132qwUECFjBhAhYwYQIWMGECFjBhAhYwYQIWMGECFjBhAhYwYQIWMGECFjBhAhYwYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAWDnjzBcLjOa8UWCbgyXMCZpmAJ88JmGUCnjwnYJYJePKcgFkm4MlzAmaZgCfPCZhlAp48J2CWCXjynIBZJuDJcwJmmYAnzwmYZQKePCdgll0M+CWV2TghSsAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMISFA45G/vLgwZsHHgl4m4AZJOBtAmaQgLcJmEEC3iZgBgl4m4AZJOBtAmaQgLcJmEEC3iZgBgl4m4AZJOBtAmaQgLcJmEEXA77p4H/Kwb+wj/3ne5CAXx3c5cEMBLxMwK8O7vJgBgJeJuBXB3d5MAMBLxPwq4O7PJiBgJcJ+NXBXR7MQMDLBPzq4C4PZiDgZQJ+dXCXBzMQ8DIBvzq4y4MZCHiZgF8d3OXBDAS8TMCvDu7yYAYCXibgVwd3eTADAS8T8KuDm1v+SC9vMA7+Sh+bgF8dnKaAEfCrg9MUMAJ+dXCaAkbArw5OU8AI+NXBaQoYAb86OE0BI+BXB6cpYAT86uA0BYyAXx2cpoAR8KuD0xQwAn51cJoCRsAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMJeovsD8Zilw0ioq2EAAAAASUVORK5CYII="><p>图太糊。置信度低于 0.6 就不采用，请对方靠近。</p><dl><dt>认出</dt><dd>什么都没认出来，置信度 0.00</dd><dt>触发原因</dt><dd>扫豆袋（<code>scan</code>）</dd><dt>模拟延迟</dt><dd>1050 ms（离线模拟值）</dd><dt>真机上由</dt><dd><code>MiniCPM-OCR-1.0</code> 判断，这里由规则代答</dd></dl><div class="baseline-diff base-only diverged"><span class="diff-tag">分歧</span><strong>仅秤基线：</strong>无动作：仅秤基线不扫豆袋，沿用默认水温 92°C。</div></div>
 <div data-moment="2" hidden><img alt="当时送给模型的合成画面" src="data:image/png;base64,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"><p>豆名和处理法都认出来了。日晒豆的默认水温从 92 度改成 90 度。</p><dl><dt>认出</dt><dd>古吉 罕贝拉，日晒，置信度 0.96</dd><dt>触发原因</dt><dd>扫豆袋（<code>scan</code>）</dd><dt>模拟延迟</dt><dd>1050 ms（离线模拟值）</dd><dt>真机上由</dt><dd><code>MiniCPM-OCR-1.0</code> 判断，这里由规则代答</dd></dl><div class="baseline-diff base-only diverged"><span class="diff-tag">分歧</span><strong>仅秤基线：</strong>无动作：未识别豆袋，水温保持默认 92°C（教练按日晒豆改为 90°C）。</div></div>
@@ -802,6 +805,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <li><button type="button" data-show="18" aria-pressed="false"><time></time><span>下杯研磨细半格，水流收在中心</span><span class="tags"><span class="diff-dot base-only" title="与仅秤基线不同">差异</span></span></button></li>
 </ol>
   </div>
+  <p id="cue-live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
 </section>
 
 <section id="gallery">
@@ -959,7 +963,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
   <h2>秤知道注了多少水，画面知道水流到了哪里</h2>
   <p>0:38 秤上的水流是每秒 4.5 克，挑不出毛病，画面里水却冲到了滤纸上。后来第 3 段该注时，画面里的液面还高，教练让它等了 9.4 秒。</p>
   <div class="card">
-    <div class="chart-caption" id="chart-caption" aria-live="polite">
+    <div class="chart-caption" id="chart-caption">
       <div class="cap-main">
         <div class="cap-head"><time id="cap-time"></time><strong id="cap-text"></strong></div>
         <p class="cap-rule" id="cap-rule"></p>
@@ -968,7 +972,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
       <a href="#cup">回到上方屏幕 ↑</a>
     </div>
     <div class="scroll"><div class="plot">
-<svg id="plot" viewBox="0 0 960 546" tabindex="0" role="slider" aria-label="冲煮时间，用左右方向键移动" aria-valuemin="0" aria-valuemax="137.1" aria-valuenow="0" aria-valuetext="0:00">
+<svg id="plot" viewBox="0 0 960 546" role="group" aria-label="冲煮曲线与提示时间轴">
+<rect id="plot-scrubber" class="scrubber" x="64" y="26" width="880" height="486" tabindex="0" role="slider" aria-label="冲煮时间，用左右方向键移动" aria-valuemin="0" aria-valuemax="137.1" aria-valuenow="0" aria-valuetext="0:00"/>
 <text x="64" y="14" text-anchor="start" class="name">教练开口</text>
 <text x="944" y="14" text-anchor="end" class="base-only">● 多模态教练  ◆ 仅秤基线</text>
 <text x="64" y="76" text-anchor="start" class="name">注水量（克）</text>
@@ -1460,10 +1465,10 @@ python3 tools/check_demo.py</pre>
 <script>
 const byId = id => document.getElementById(id);
 const data = JSON.parse(byId("data").textContent);
-const plot = byId("plot"), tip = byId("tip");
+const plot = byId("plot"), scrubber = byId("plot-scrubber"), tip = byId("tip");
 const prevBtn = byId("prev-moment"), nextBtn = byId("next-moment"), stepPos = byId("step-pos"), stepper = byId("stepper");
 const whyToggle = byId("why-toggle"), mobileWhy = byId("mobile-why"), mobileWhyDetail = byId("mobile-why-detail");
-const chartCaption = byId("chart-caption");
+const chartCaption = byId("chart-caption"), cueLive = byId("cue-live");
 const x = s => data.left + (data.right - data.left) * s / data.span;
 let at = 0, current = data.opened;
 
@@ -1479,7 +1484,7 @@ function modelNotice(info) {
   return "仅秤与计时（离线合成数据 · 无模型调用）";
 }
 
-function show(i) {
+function show(i, announce = true) {
   const idx = Math.max(0, Math.min(data.cues.length - 1, Number(i)));
   const key = String(idx);
   current = idx;
@@ -1510,6 +1515,9 @@ function show(i) {
   mobileWhy.classList.toggle("alert", info.alert);
   const activeWhy = document.querySelector(`.why > div[data-moment="${key}"]`);
   mobileWhyDetail.innerHTML = activeWhy ? activeWhy.innerHTML : "";
+  if (announce && cueLive) {
+    cueLive.textContent = `第 ${idx + 1} / ${total} 条，${info.time}，${info.text}。${info.rule}`;
+  }
 }
 
 function read(k) {
@@ -1524,8 +1532,8 @@ function read(k) {
   tip.style.left = 100 * x(s) / data.width + "%";
   tip.classList.toggle("flip", s > data.span * 0.6);
   place(byId("hair"), s);
-  plot.setAttribute("aria-valuenow", s);
-  plot.setAttribute("aria-valuetext", `${clock}，${grams} 克，${flow} 克/秒，${byId("tip-seen").textContent}`);
+  scrubber.setAttribute("aria-valuenow", s);
+  scrubber.setAttribute("aria-valuetext", `${clock}，${grams} 克，${flow} 克/秒，${byId("tip-seen").textContent}`);
 }
 
 function away() {
@@ -1558,9 +1566,9 @@ plot.addEventListener("keydown", event => {
   if (hit && (event.key === "Enter" || event.key === " ")) {
     event.preventDefault();
     show(hit.dataset.show);
-    return;
   }
-  if (event.target !== plot) return;
+});
+scrubber.addEventListener("keydown", event => {
   const step = {ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10, Home: -1e9, End: 1e9}[event.key];
   if (step) { event.preventDefault(); read(at + step); }
 });
@@ -1570,9 +1578,9 @@ for (const kind of ["pointermove", "pointerdown"]) plot.addEventListener(kind, e
   read(data.points.reduce((best, point, k) => Math.abs(point[0] - s) < Math.abs(data.points[best][0] - s) ? k : best, 0));
 });
 plot.addEventListener("pointerleave", away);
-plot.addEventListener("focus", () => read(at));
-plot.addEventListener("blur", away);
-show(data.opened);
+scrubber.addEventListener("focus", () => read(at));
+scrubber.addEventListener("blur", away);
+show(data.opened, false);
 const toggleBaseline = byId("toggle-baseline");
 if (toggleBaseline) {
   const syncBaseline = () => document.body.classList.toggle("hide-baseline", !toggleBaseline.checked);
