@@ -188,6 +188,16 @@ class HarnessToolsTest(Temporary):
         self.assertIn("计时还在走", Toolbox(scale=scale).call("tare_scale", {})["error"])
         self.assertEqual(scale.sent, [])
 
+    def test_single_mid_brew_frame_refuses_tare_while_zero_timer_permits_it(self):
+        mid_brew = Scale().reads(41_000, 82)
+        self.assertIn("计时还在走", Toolbox(scale=mid_brew).call("tare_scale", {})["error"])
+        self.assertEqual(mid_brew.sent, [])
+        early_tick = Scale().reads(40, 10)
+        self.assertIn("计时还在走", Toolbox(scale=early_tick).call("tare_scale", {})["error"])
+        self.assertEqual(early_tick.sent, [])
+        idle = Scale().reads(0, 82)
+        self.assertEqual((Toolbox(scale=idle).call("tare_scale", {}), idle.sent), ({"done": True}, [TARE]))
+
     def test_recipe(self):
         with http_server(lambda *_: Reply(status())) as (url, _):
             got = Toolbox(bar=StatusPoller(url)).call("get_active_bean_recipe", {})
@@ -231,7 +241,45 @@ class ToolServerTest(Temporary):
         self.assertEqual((code, got["weight_g"]), (200, 82))
         self.assertEqual(self.ask("/get_scale_live", b"")[0], 200)  # no arguments at all
         self.assertIn("get_scale_live", self.log[0])
-        self.assertEqual(self.ask("/", method="GET"), (200, {"tools": list(HARNESS), "scale": "ble_direct"}))
+        self.assertEqual(self.ask("/", method="GET"), (200, {
+            "tools": list(HARNESS),
+            "scale": "ble_direct",
+            "dry_run": True,
+            "sync_write_armed": False,
+            "scale_online": True,
+            "scale_error": "",
+        }))
+
+    def test_health_reports_safety_and_scale_state(self):
+        def get_health(toolbox: Toolbox) -> dict:
+            server = ToolServer(toolbox, 0, lambda _: None)
+            threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+            try:
+                link = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                try:
+                    link.request("GET", "/")
+                    reply = link.getresponse()
+                    self.assertEqual(reply.status, 200)
+                    return json.loads(reply.read())
+                finally:
+                    link.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+
+        offline = Scale(dry_run=False)
+        offline.error = "没找到 BOOKOO 秤（ESP32 是否还连着它？）"
+        with environment(SHARED_POUR_SYNC_WRITE="1"):
+            self.assertEqual(get_health(Toolbox(scale=Scale(dry_run=True).reads(0, 15), dry_run=True)), {
+                "tools": list(HARNESS), "scale": "ble_direct", "dry_run": True, "sync_write_armed": False, "scale_online": True, "scale_error": "",
+            })
+            self.assertEqual(get_health(Toolbox(scale=offline, dry_run=False)), {
+                "tools": list(HARNESS), "scale": "ble_direct", "dry_run": False, "sync_write_armed": True, "scale_online": False, "scale_error": offline.error,
+            })
+        with environment():
+            self.assertEqual(get_health(Toolbox(scale=None, dry_run=False)), {
+                "tools": list(HARNESS), "scale": "none", "dry_run": False, "sync_write_armed": False, "scale_online": False, "scale_error": "",
+            })
 
     def test_the_model_hears_what_went_wrong(self):
         code, got = self.ask("/save_taste_feedback", b'{"verdict": "yummy"}')

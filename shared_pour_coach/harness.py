@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 import threading
 from collections.abc import Callable
 from dataclasses import asdict, replace
@@ -273,9 +274,22 @@ class Toolbox:
         return {"done": True} if self.scale.send(command) else {"done": False, "reason": "演练模式：命令没有发给秤", "would_send": command.hex(" ")}
 
     def tare_scale(self, args: dict) -> dict:
-        if self.get_scale_live({}).get("timer_running"):  # a misheard word must not cost the cup its weight
+        reading = self.get_scale_live({})
+        with self._lock:
+            frame = self._newest[1] if self._newest else None
+        if reading["online"] and (reading.get("timer_running") or (frame is not None and frame.timer_ms > 0)):  # a misheard word must not cost the cup its weight
             raise RuntimeError("计时还在走，去皮会丢掉这杯的水量；先停止计时")
         return self._command(TARE)
+
+    def health(self) -> dict:
+        return {
+            "tools": list(HARNESS),
+            "scale": self.scale.mode if self.scale else "none",
+            "dry_run": self._dry_run,
+            "sync_write_armed": not self._dry_run and os.environ.get(sync.SWITCH) == "1",
+            "scale_online": self.get_scale_live({})["online"],
+            "scale_error": self.scale.error if self.scale else "",
+        }
 
     def stop_timer(self, args: dict) -> dict:
         return self._command(STOP_TIMER)
@@ -320,7 +334,7 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if not self._local():
             return self._reply(403, {"error": "只接受本机程序的请求"})
-        self._reply(200, {"tools": list(HARNESS), "scale": self.server.toolbox.scale.mode if self.server.toolbox.scale else "none"})
+        self._reply(200, self.server.toolbox.health())
 
     def _local(self) -> bool:
         """The socket only listens on 127.0.0.1, but a web page open on this machine can reach that too. Browsers name themselves in these headers."""

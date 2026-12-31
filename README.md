@@ -253,14 +253,19 @@ cd /maixapp/apps/shared_pour_coach
 python3 -m shared_pour_coach serve-tools \
   --merge-config /maixapp/modelbest/current/apps/map_omni_cam2/config.example.json > /root/o5_config.json
 nohup python3 -m shared_pour_coach serve-tools --scale ble > /root/coach-tools.log 2>&1 &
+echo $! > /root/coach-tools.pid
 curl http://127.0.0.1:8765/
+# 停止服务时发 SIGTERM，让它先释放秤唯一的蓝牙连接（不要用 kill -9）
+kill -TERM "$(cat /root/coach-tools.pid)" && rm -f /root/coach-tools.pid
 ```
 
 然后在首页打开 O5 Harness。它的日志 `o5_harness_rs.log` 会列出被跳过的工具。
 
 - 已经改过 `/root/o5_config.json` 的话，对它执行 `--merge-config`，把结果写到另一个文件再改名。不要直接写回正在读的文件。
 - 工具服务要从 SSH 启动。社区实测，Harness 启动时会清理首页程序，从首页图标启动的进程会被一起结束。
+- `curl http://127.0.0.1:8765/` 会返回 `dry_run`、`sync_write_armed`、`scale_online` 和 `scale_error`，启动后可以立刻确认安全开关和蓝牙秤状态。
 - `tare_scale` 和 `stop_timer` 默认只回答“没有执行”。加 `--no-dry-run` 才会真的控制秤。
+- 退出后台服务时用 `SIGTERM`（`kill -TERM`），不要用 `kill -9`，以免电子秤唯一的蓝牙连接被占住。
 
 合并进去的内容见 [harness/o5_config.coffee.json](harness/o5_config.coffee.json)。
 
