@@ -63,6 +63,11 @@ REASONS = {"scan": "扫豆袋", "motion": "画面变了", "cadence": "隔太久�
            "review": "冲完看粉床", "taste": "整理口感"}
 MISTAKES = {"flow_fast": "流速过快", "overpour": "注多了", "late": "注晚了", "scale_lost": "秤断开", "wall_pour": "水流冲到滤纸", "slurry_high": "液面太高",
             "channeling": "粉床冲出坑", "bloom_dry": "有干粉", "bloom_weak": "鼓泡弱"}
+SKILLS = {"advice": "下一杯建议", "answer": "画面问答", "bed": "粉床观察", "command": "语音指令",
+          "decision": "推迟决策", "fallback": "异常兜底", "ocr": "豆袋识别", "taste": "口感收集"}
+GROUPS = {"normal": "常规冲煮", "flow": "流速与注水", "wall": "冲壁与高液面", "hard": "困难视觉",
+          "bloom": "闷蒸状态", "view": "遮挡与故障", "scale": "秤异常", "label": "豆袋识别",
+          "bed": "粉床复盘", "voice": "语音交互"}
 LEVELS = {"high": 442, "ok": 468, "low": 494}  # y of the three slurry levels in the chart
 WIDTH, LEFT, RIGHT, SPAN_S = 960, 64, 944, 140
 
@@ -85,16 +90,24 @@ def reason_html(reason: str) -> str:
 
 
 class Cup:
-    """The demo cup, replayed once: its audit trail and what was on the screen at every cue."""
+    """The demo cup, replayed with the full coach and with the scale-only baseline."""
 
     def __init__(self) -> None:
-        self.records, self.moments = load_replay(DEMO), []
+        self.records, self.moments, self.baseline_moments = load_replay(DEMO), [], []
 
         def watch(now: int, engine, cues: list) -> None:
             for cue in cues:
                 self.moments.append((cue, engine.phase, layout(engine.view(now), measure=stdlib_measure)))
 
+        def watch_baseline(now: int, engine, cues: list) -> None:
+            for cue in cues:
+                self.baseline_moments.append((cue, engine.phase))
+
         self.audit = run_replay(self.records, OfflineProvider(), session="demo", folder=DEMO.parent, on_tick=watch).completed[0]
+        self.baseline_audit = run_replay(self.records, None, session="demo-baseline", folder=DEMO.parent, on_tick=watch_baseline).completed[0]
+        self.baseline_by_t: dict[int, list] = {}
+        for cue, phase in self.baseline_moments:
+            self.baseline_by_t.setdefault(cue.t_ms, []).append((cue, phase))
         self.said = {v["t_ms"]: v["text"] for v in self.audit["voice"]}
         first = next(c for c in self.audit["cues"] if c["code"] == "stage")
         self.start_ms = first["t_ms"] - first["timer_ms"]
@@ -138,6 +151,76 @@ class Cup:
             return [("听到", f"“{result['said']}”"), ("回答", result["text"])]
         return [("听到", f"“{result.get('raw') or self.said[call['t_ms']]}”")]
 
+    def baseline_diff_for(self, cue) -> tuple[str, bool, str]:
+        """What the scale-only baseline (provider=None) did at or near this coach moment."""
+        base = self.baseline_audit
+        same_t = self.baseline_by_t.get(cue.t_ms, [])
+        if same_t:
+            b_cue, _ = same_t[0]
+            if b_cue.code == cue.code and b_cue.text == cue.text:
+                return "一致", False, f"同一时刻给出相同提示：“{b_cue.text}”。"
+            if cue.code == "hold":
+                held_s = self.audit["brew"]["held_ms"] / 1000
+                b_held_s = base["brew"]["held_ms"] / 1000
+                return "分歧", True, (f"同一时刻（{cue.t_ms} ms）直接播报：“{b_cue.text}”，推迟 {b_held_s:.1f} 秒；"
+                                      f"多模态教练因液面高推迟了 {held_s:.1f} 秒。")
+            if cue.code == "review":
+                return "分歧", True, f"同一时刻仅提示：“{b_cue.text}”，不检查粉床。"
+            if cue.code == "ask_taste":
+                return "分歧", True, f"同一时刻直接结束复盘：“{b_cue.text}”，既不看粉床也不问口感。"
+            return "分歧", True, f"同一时刻提示：“{b_cue.text}”。"
+
+        b_water, c_water = base["recipe"]["water_g"], self.audit["recipe"]["water_g"]
+        if cue.code in ("scan_start", "scan_retry"):
+            return "分歧", True, f"无动作：仅秤基线不扫豆袋，沿用默认水温 {base['recipe']['temp_c']}。"
+        if cue.code == "bean":
+            return "分歧", True, f"无动作：未识别豆袋，水温保持默认 {base['recipe']['temp_c']}（教练按日晒豆改为 {self.audit['recipe']['temp_c']}）。"
+        if cue.code == "answer":
+            return "分歧", True, "无动作：没有语音问答，也看不到粉床鼓泡。"
+        if cue.code == "wall_pour":
+            return "漏报", True, f"无提示：秤上流速每秒 {cue.evidence['flow_gps']:.1f} 克看似正常，没有画面就发现不了水流冲到滤纸。"
+        if cue.code == "adjusted":
+            return "分歧", True, f"无动作：听不见语音指令，目标水量保持 {b_water:.1f} 克（教练已改为 {c_water:.0f} 克）。"
+        if cue.code == "stage":
+            b_stage = next((c for c, _ in reversed(self.baseline_moments) if c.code == "stage"), None)
+            at = f" {clock(self.brew_s(b_stage.t_ms))}（{b_stage.t_ms} ms）" if b_stage else ""
+            return "分歧", True, f"无动作：基线早在{at}就按 {b_water:.1f} 克播报了“{b_stage.text}”（0.0 秒推迟）。"
+        if cue.code in ("near", "drain"):
+            return "分歧", True, f"无动作：基线目标水量仍为 {b_water:.1f} 克，此时未触达它的收水阈值。"
+        if cue.code == "drained":
+            return "漏报", True, "无提示：仅靠秤分不出是否滴完（未记录滴干时间）。"
+        if cue.code == "result":
+            b_res = next((c for c, _ in self.baseline_moments if c.code == "result"), None)
+            earlier = f"早在 {b_res.t_ms / 1000:.1f} 秒给出结论：" if b_res else "最终结论："
+            return "分歧", True, f"{earlier}“{base['next_cup']}”（未发现冲壁与口感偏酸，仅按 221 克 vs {b_water:.1f} 克扣分）。"
+        return "分歧", True, "无动作：该提示依赖画面或语音。"
+
+    def baseline_summary(self) -> str:
+        """Compact side-by-side summary of the 19-moment coach vs 8-moment scale-only baseline."""
+        coach, base = self.audit, self.baseline_audit
+        wall_i, hold_i = self.number("wall_pour"), self.number("hold")
+        drained_i, bean_i = self.number("drained"), self.number("bean")
+        adj_i, res_i = self.number("adjusted"), self.number("result")
+        b_stage3 = next(c for c, _ in reversed(self.baseline_moments) if c.code == "stage")
+
+        def jump(i: int, label: str) -> str:
+            return f'<a href="#cup" data-show="{i}">{escape(label)}</a>'
+
+        rows_data = [
+            ("总提示数", f"{len(self.moments)} 句", f"{len(self.baseline_moments)} 句", "多出扫豆袋、画面纠错、语音交互与复盘"),
+            ("豆袋与水温", f"{coach['bean']['name']}（{coach['bean']['process']}），{coach['recipe']['temp_c']}", f"未扫豆袋，默认 {base['recipe']['temp_c']}", jump(bean_i, "看扫豆袋")),
+            ("目标水量", f"{coach['recipe']['water_g']:.0f} g（语音修改）", f"{base['recipe']['water_g']:.1f} g（未响应语音）", jump(adj_i, "看改水量")),
+            ("冲壁检测", f"{clock(self.brew_s(self.moments[wall_i][0].t_ms))} 指出水流冲壁", "漏报（无提示）", jump(wall_i, "看冲壁")),
+            ("第 3 段推迟", f"推迟 {coach['brew']['held_ms'] / 1000:.1f} 秒（液面还高）",
+             f"{base['brew']['held_ms'] / 1000:.1f} 秒（{clock(self.brew_s(b_stage3.t_ms))} / {b_stage3.t_ms} ms 直接催注）", jump(hold_i, "看推迟")),
+            ("滴干判断", f"{clock(coach['brew']['drained_s'])} 识别滴完", "未检测", jump(drained_i, "看滴干")),
+            ("下一杯建议", coach["next_cup"], base["next_cup"], jump(res_i, "看建议")),
+        ]
+        body = [(escape(k), escape(c), escape(b), note) for k, c, b, note in rows_data]
+        return ('<div class="card baseline-summary base-only">'
+                '<h3>同一杯回放对照：多模态教练 vs 仅秤基线（provider=None）</h3>'
+                '<div class="scroll">' + table(("关键差异", "多模态教练", "仅秤基线", "定位"), body, "diff-table") + '</div></div>')
+
     def why(self) -> str:
         opened, out = self.number(OPEN_AT), []
         for i, (cue, *_) in enumerate(self.moments):
@@ -152,7 +235,12 @@ class Cup:
                 ]
             image = self.picture(call["t_ms"]) if call and call["role"] in ("ocr", "vision", "omni", "bed") else ""
             listed = "".join(f"<dt>{name}</dt><dd>{text if '<code>' in text else escape(text)}</dd>" for name, text in facts)
-            out.append(f'<div data-moment="{i}"{"" if i == opened else " hidden"}>{image}<p>{RULES[cue.code][1]}</p>' + (f"<dl>{listed}</dl>" if facts else "") + "</div>")
+            badge, diverged, detail = self.baseline_diff_for(cue)
+            diff_box = (f'<div class="baseline-diff base-only{" diverged" if diverged else ""}">'
+                        f'<span class="diff-tag">{escape(badge)}</span>'
+                        f'<strong>仅秤基线：</strong>{escape(detail)}</div>')
+            out.append(f'<div data-moment="{i}"{"" if i == opened else " hidden"}>{image}<p>{RULES[cue.code][1]}</p>'
+                       + (f"<dl>{listed}</dl>" if facts else "") + diff_box + "</div>")
         return "\n".join(out)
 
     def cues(self) -> str:
@@ -162,8 +250,10 @@ class Cup:
                 out.append(("</ol>" if last else "") + f"<h3>{PHASES[phase]}</h3><ol>")
                 last = phase
             s = self.brew_s(cue.t_ms)
+            _, diverged, _ = self.baseline_diff_for(cue)
+            tags = ('<span class="warn">提醒</span>' if cue.level != "info" else "") + ('<span class="diff-dot base-only" title="与仅秤基线不同">差异</span>' if diverged else "")
             out.append(f'<li><button type="button" data-show="{i}" aria-pressed="{"true" if i == opened else "false"}"><time>{clock(s) if s is not None else ""}</time>'
-                       f'<span>{escape(cue.text)}</span>' + ('<span class="warn">提醒</span>' if cue.level != "info" else "") + "</button></li>")
+                       f'<span>{escape(cue.text)}</span><span class="tags">{tags}</span></button></li>')
         return "\n".join(out + ["</ol>"])
 
     def points(self) -> list[tuple[float, float, float]]:
@@ -195,7 +285,8 @@ class Cup:
         points, low, high = self.points(), *FLOW_BAND
         out = [f'<svg id="plot" viewBox="0 0 {WIDTH} 546" tabindex="0" role="slider" aria-label="冲煮时间，用左右方向键移动" aria-valuemin="0" '
                f'aria-valuemax="{points[-1][0]:.1f}" aria-valuenow="0" aria-valuetext="{clock(0)}">']
-        out += [text(LEFT, 14, "教练开口", kind="name"), text(LEFT, 76, "注水量（克）", kind="name"), text(LEFT, 298, "流速（克/秒）", kind="name"),
+        out += [text(LEFT, 14, "教练开口", kind="name"), text(RIGHT, 14, "● 多模态教练  ◆ 仅秤基线", "end", kind="base-only"),
+                text(LEFT, 76, "注水量（克）", kind="name"), text(LEFT, 298, "流速（克/秒）", kind="name"),
                 text(LEFT, 428, "画面里的液面", kind="name")]
         for ticks, y in (((0, 100, 200), grams), ((0, 3, 6), flow)):
             for value in ticks:
@@ -225,6 +316,15 @@ class Cup:
                 label = f"{clock(s)} {cue.text}"
                 out.append(f'<circle class="cue{"" if cue.level == "info" else " alert"}" cx="{x(s):.1f}" cy="36" r="5"/>')
                 out.append(f'<circle class="hit" cx="{x(s):.1f}" cy="36" r="12" data-show="{i}" tabindex="0" role="button" aria-label="{escape(label)}"/>')
+        for cue, _ in self.baseline_moments:
+            s = self.brew_s(cue.t_ms)
+            if s is not None:
+                cx = x(s)
+                out.append(f'<polygon class="base-cue base-only" points="{cx:.1f},49 {cx + 5:.1f},54 {cx:.1f},59 {cx - 5:.1f},54"><title>仅秤基线 {clock(s)}：{escape(cue.text)}</title></polygon>')
+        b_stage3 = next(c for c, _ in reversed(self.baseline_moments) if c.code == "stage")
+        bs3 = self.brew_s(b_stage3.t_ms)
+        if bs3 is not None:
+            out.append(text(x(bs3) + 10, 58, f"基线 {clock(bs3)} 直接催第 3 段（0 秒推迟）", kind="note base-only"))
         return "\n".join(out + ["</svg>"])
 
     def call_when(self, call: dict) -> str:
@@ -325,17 +425,71 @@ def shown(item: dict, system: str) -> str:
     return "，".join(parts) or ("没测" if item["coach"].get("checks") else "没有误报")
 
 
+def _sensor_kind(item: dict) -> str:
+    seen = {c["seen_by"] for c in item["coach"]["caught"]}
+    if seen == {"camera", "scale"}:
+        return "both"
+    if "camera" in seen:
+        return "camera"
+    if "scale" in seen:
+        return "scale"
+    return "none"
+
+
+def _vision_cell(item: dict) -> str:
+    vision = item["coach"].get("vision")
+    if not vision:
+        return "—"
+    return f"{sum(vision['calls'].values())} / {vision['frames']}"
+
+
 def benchmark_parts(result: dict) -> dict[str, str]:
     coach = result["summary"]["coach"]
-    gate, skills = coach["vision_gate"], coach["skills"].values()
+    gate, skills_map = coach["vision_gate"], coach["skills"]
     missed = [f"{item['title']}（{title}）：{shown(item, system)}" for item in result["scenarios"] for system, title in SYSTEMS.items() if faults(item, system)]
+    skill_cards = "".join(
+        f'<li><span class="skill-name">{escape(SKILLS.get(name, name))} <code>{escape(name)}</code></span>'
+        f'<strong class="skill-score">{v["passed"]}/{v["total"]}</strong></li>'
+        for name, v in skills_map.items()
+    )
+    group_counts: dict[str, int] = {}
+    for item in result["scenarios"]:
+        group_counts[item["group"]] = group_counts.get(item["group"], 0) + 1
+    group_options = ['<option value="all">全部分组（' + str(result["scenario_count"]) + '）</option>'] + [
+        f'<option value="{escape(g)}">{escape(GROUPS.get(g, g))} · {escape(g)}（{n}）</option>'
+        for g, n in group_counts.items()
+    ]
+    scenario_rows = []
+    for item in result["scenarios"]:
+        group = item["group"]
+        sensor = _sensor_kind(item)
+        has_fault = "1" if (faults(item, "baseline") or faults(item, "coach")) else "0"
+        badge = f'<span class="badge group-{escape(group)}">{escape(GROUPS.get(group, group))} <code>{escape(group)}</code></span>'
+        scenario_rows.append(
+            f'<tr data-group="{escape(group)}" data-sensor="{sensor}" data-fault="{has_fault}">'
+            f'<th scope="row">{escape(item["title"])}</th>'
+            f'<td>{badge}</td>'
+            f'<td class="num">{escape(_vision_cell(item))}</td>'
+            f'<td>{escape(shown(item, "baseline"))}</td>'
+            f'<td>{escape(shown(item, "coach"))}</td></tr>'
+        )
+    scenarios_html = (
+        '<table class="wide" id="scenario-table">'
+        '<thead><tr><th scope="col">场景</th><th scope="col">分组</th><th scope="col">视觉调用（次/帧）</th>'
+        + "".join(f'<th scope="col">{escape(title)}</th>' for title in SYSTEMS.values())
+        + '</tr></thead><tbody>\n'
+        + "\n".join(scenario_rows)
+        + '\n</tbody></table>'
+    )
     return {
         "result": table(("指标", *SYSTEMS.values()), [tuple(map(escape, row)) for row in rows(result)], "result"),
-        "gate": f"{gate['frames']} 帧画面里只送出 {gate['calls']} 帧，占 {gate['share']:.0%}。认豆袋、看粉床、听指令这些功能检查通过 "
-                f"{sum(v['passed'] for v in skills)}/{sum(v['total'] for v in skills)} 项。",
+        "gate": f"{gate['frames']} 帧画面里只送出 {gate['calls']} 帧，占 {gate['share']:.0%}。8 项功能检查合计通过 "
+                f"{sum(v['passed'] for v in skills_map.values())}/{sum(v['total'] for v in skills_map.values())} 项：",
+        "skills": f'<ul class="skills" aria-label="8 项功能检查分项结果">{skill_cards}</ul>',
         "faults": "<ul>" + "".join(f"<li>{escape(line)}</li>" for line in missed) + "</ul>",
         "total": str(result["scenario_count"]),
-        "scenarios": table(("场景", *SYSTEMS.values()), [(escape(item["title"]), *(shown(item, system) for system in SYSTEMS)) for item in result["scenarios"]], "wide"),
+        "group_options": "\n".join(group_options),
+        "scenarios": scenarios_html,
     }
 
 
@@ -358,8 +512,11 @@ def build() -> dict[Path, str]:
         })
     data = {"width": WIDTH, "left": LEFT, "right": RIGHT, "span": SPAN_S, "opened": opened,
             "cues": [cup.brew_s(cue.t_ms) for cue, *_ in cup.moments], "moments": moment_meta,
+            "baseline_cues": [{"t_ms": cue.t_ms, "s": cup.brew_s(cue.t_ms), "code": cue.code, "text": cue.text} for cue, _ in cup.baseline_moments],
             "points": [(s, f"{g:.1f}", f"{f:.1f}", clock(s)) for s, g, f in cup.points()], "seen": [(s, f"{clock(s)} 看到{looked(seen)}") for s, _, seen in cup.looks()]}
-    parts = {"count": str(len(cup.moments)), "opened_pos": f"{opened + 1} / {len(cup.moments)}", "screens": cup.screens(), "why": cup.why(), "cues": cup.cues(), "story": cup.story(), "chart": cup.chart(),
+    parts = {"count": str(len(cup.moments)), "opened_pos": f"{opened + 1} / {len(cup.moments)}",
+             "baseline_count": str(len(cup.baseline_moments)), "baseline_summary": cup.baseline_summary(),
+             "screens": cup.screens(), "why": cup.why(), "cues": cup.cues(), "story": cup.story(), "chart": cup.chart(),
              "numbers": cup.numbers(), "models": cup.models(), "version": __version__, "data": json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")}
     parts |= benchmark_parts(json.loads(RESULT.read_text(encoding="utf-8")))
     page = Path(__file__).with_name("showcase.html").read_text(encoding="utf-8")

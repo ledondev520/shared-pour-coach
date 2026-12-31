@@ -133,6 +133,24 @@ class ShowcaseTest(unittest.TestCase):
         self.assertEqual(build_showcase._unpacked(page(one, 9)), build_showcase._unpacked(page(one, 1)))
         self.assertNotEqual(build_showcase._unpacked(page(one, 9)), build_showcase._unpacked(page(other, 9)))
 
+    def test_baseline_diff_is_embedded(self):
+        data = json.loads(re.search(r'id="data">(.*?)</script>', self.text)[1])
+        self.assertEqual(len(data["cues"]), 19)
+        self.assertEqual(len(data["baseline_cues"]), 8)
+        for phrase in ("90°C", "92°C", "243.2 g", "220 g", "9.4 秒", "90000 ms", "这杯很稳，照着再来一次", "下杯研磨细半格，水流收在中心"):
+            self.assertIn(phrase, self.text)
+
+    def test_benchmark_skills_and_filters_are_rendered(self):
+        for skill in ("advice", "answer", "bed", "command", "decision", "fallback", "ocr", "taste"):
+            self.assertIn(f"<code>{skill}</code>", self.text)
+        rows = [a for tag, a in self.page.seen if tag == "tr" and "data-group" in a]
+        self.assertEqual(len(rows), 42)
+        for attrs in rows:
+            self.assertIn("data-sensor", attrs)
+            self.assertIn("data-fault", attrs)
+        for control_id in ("toggle-baseline", "filter-group", "filter-sensor", "filter-fault", "filter-count"):
+            self.assertIn(control_id, self.page.values("id"))
+
 
 class CheckDemoTest(unittest.TestCase):
     def test_one_failure_fails_the_check(self):
