@@ -42,10 +42,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_REF: ${{ github.base_ref }}
-          # Safe documentation, offline showcase, HUD SVGs, and eval scenarios may auto-merge.
-          # Any PR touching shared_pour_coach/ core, harness/, packaging/, tools/, or .github/
-          # is held automatically with a comment for human confirmation.
-          ALLOWED_PREFIXES: "docs/,eval/"
+          # Safe documentation, offline showcase template, HUD SVGs, eval scenarios/fixtures,
+          # deterministic generated outputs, and bounded README benchmark summaries may auto-merge.
+          # Any PR touching shared_pour_coach/, harness/, packaging/, .github/, eval/benchmark.py,
+          # or Python files in tools/ is held automatically with a comment for human confirmation.
+          ALLOWED_PREFIXES: "docs/,eval/fixtures/"
+          ALLOWED_FILES: "eval/scenarios.py,eval/benchmark_result.json,tools/showcase.html"
+          README_BENCHMARK_FILE: "README.md"
+          README_MAX_LINES: "30"
+          GENERATED_FILES: "docs/sample/index.html,docs/hud/*.svg,eval/benchmark_result.json"
           ADDITIVE_ONLY_FILES: "tests/test_coach_restraint.py"
           MAX_FILES: "5"
           MAX_LINES: "300"
@@ -53,19 +58,206 @@ jobs:
           git fetch origin "$BASE_REF"
           set +e
           REASONS=$(python3 - <<'PY'
-          import os, subprocess, sys
+          import ast
+          import fnmatch
+          import os
+          import re
+          import subprocess
+          import sys
+          from pathlib import PurePosixPath
 
           base = f"origin/{os.environ['BASE_REF']}"
-          allowed = tuple(p.strip().rstrip("/") + "/" for p in os.environ.get("ALLOWED_PREFIXES", "").split(",") if p.strip())
-          additive = {p.strip() for p in os.environ.get("ADDITIVE_ONLY_FILES", "").split(",") if p.strip()}
+          allowed_prefixes = tuple(
+              p.strip().rstrip("/") + "/"
+              for p in os.environ.get("ALLOWED_PREFIXES", "").split(",")
+              if p.strip()
+          )
+          allowed_files = {
+              p.strip()
+              for p in os.environ.get("ALLOWED_FILES", "").split(",")
+              if p.strip()
+          }
+          readme_file = os.environ.get("README_BENCHMARK_FILE", "README.md").strip()
+          readme_max_lines = int(os.environ.get("README_MAX_LINES", "30"))
+          generated_patterns = [
+              p.strip()
+              for p in os.environ.get("GENERATED_FILES", "").split(",")
+              if p.strip()
+          ]
+          additive = {
+              p.strip()
+              for p in os.environ.get("ADDITIVE_ONLY_FILES", "").split(",")
+              if p.strip()
+          }
           max_files = int(os.environ.get("MAX_FILES", "5"))
           max_lines = int(os.environ.get("MAX_LINES", "300"))
+
+
+          def is_generated(path: str) -> bool:
+              p = PurePosixPath(path)
+              for pat in generated_patterns:
+                  pp = PurePosixPath(pat)
+                  if p.parent == pp.parent and fnmatch.fnmatch(p.name, pp.name):
+                      return True
+              return False
+
+
+          def git_show(rev: str, path: str) -> str:
+              return subprocess.check_output(
+                  ["git", "show", f"{rev}:{path}"],
+                  text=True,
+                  stderr=subprocess.PIPE,
+              )
+
+
+          def defined_names(stmts: list[ast.stmt]) -> set[str]:
+              names: set[str] = set()
+              for stmt in stmts:
+                  if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                      names.add(stmt.name)
+                  elif isinstance(stmt, ast.Assign):
+                      for target in stmt.targets:
+                          for node in ast.walk(target):
+                              if isinstance(node, ast.Name):
+                                  names.add(node.id)
+                  elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+                      names.add(stmt.target.id)
+              return names
+
+
+          def class_header_dump(cls: ast.ClassDef) -> str:
+              clone = ast.ClassDef(
+                  name=cls.name,
+                  bases=cls.bases,
+                  keywords=cls.keywords,
+                  body=[],
+                  decorator_list=cls.decorator_list,
+                  type_params=getattr(cls, "type_params", []),
+              )
+              return ast.dump(clone, include_attributes=False)
+
+
+          def check_additive_ast(path: str) -> list[str]:
+              errs: list[str] = []
+              try:
+                  old_src = git_show(base, path)
+              except subprocess.CalledProcessError:
+                  return [f"红线测试 {path} 在基准分支中不存在，无法执行 AST 只增校验"]
+              try:
+                  new_src = git_show("HEAD", path)
+              except subprocess.CalledProcessError:
+                  return [f"红线测试 {path} 被删除或重命名，不允许自动合入"]
+              try:
+                  old_tree = ast.parse(old_src, filename=f"{base}:{path}")
+                  new_tree = ast.parse(new_src, filename=f"HEAD:{path}")
+              except SyntaxError as exc:
+                  return [f"红线测试 {path} 存在语法错误：{exc.msg}"]
+
+              if len(new_tree.body) != len(old_tree.body):
+                  return [
+                      f"红线测试 {path} 只允许在既有测试类中新增 test_* 方法，不允许增删顶层语句"
+                  ]
+
+              for old_stmt, new_stmt in zip(old_tree.body, new_tree.body):
+                  if isinstance(old_stmt, ast.ClassDef):
+                      if not isinstance(new_stmt, ast.ClassDef) or class_header_dump(old_stmt) != class_header_dump(new_stmt):
+                          errs.append(f"红线测试 {path} 中的测试类 {old_stmt.name} 定义被修改")
+                          continue
+                      old_dumps = [ast.dump(s, include_attributes=False) for s in old_stmt.body]
+                      existing_names = defined_names(old_stmt.body)
+                      seen_new: set[str] = set()
+                      idx = 0
+                      for stmt in new_stmt.body:
+                          dump = ast.dump(stmt, include_attributes=False)
+                          if idx < len(old_dumps) and dump == old_dumps[idx]:
+                              idx += 1
+                          elif isinstance(stmt, ast.FunctionDef) and stmt.name.startswith("test_"):
+                              if stmt.name in existing_names or stmt.name in seen_new:
+                                  errs.append(
+                                      f"红线测试 {path} 中新增了重名或遮蔽既有符号的方法：{old_stmt.name}.{stmt.name}"
+                                  )
+                              else:
+                                  seen_new.add(stmt.name)
+                          else:
+                              errs.append(
+                                  f"红线测试 {path} 的类 {old_stmt.name} 只允许新增 test_* 方法，不允许添加或修改其他语句"
+                              )
+                      if idx != len(old_dumps):
+                          errs.append(f"红线测试 {path} 的类 {old_stmt.name} 中有既有方法或语句被修改或删除")
+                  else:
+                      if ast.dump(old_stmt, include_attributes=False) != ast.dump(new_stmt, include_attributes=False):
+                          errs.append(f"红线测试 {path} 中的顶层语句被修改，只允许新增 test_* 方法")
+              return errs
+
+
+          def check_readme_benchmark_edit(changed_files: set[str], readme_lines: int) -> list[str]:
+              errs: list[str] = []
+              if "eval/benchmark_result.json" not in changed_files:
+                  errs.append(f"{readme_file} 仅允许随 eval/benchmark_result.json 同步更新评测摘要")
+              if readme_lines > readme_max_lines:
+                  errs.append(f"{readme_file} 评测摘要改动行数 {readme_lines} 超过上限 {readme_max_lines}")
+              try:
+                  old_readme = git_show(base, readme_file)
+                  new_readme = git_show("HEAD", readme_file)
+              except subprocess.CalledProcessError:
+                  return [f"无法读取 {readme_file} 进行评测摘要校验"]
+
+              disclaimer = "**这些数字只说明离线流程可靠"
+              if disclaimer in old_readme and disclaimer not in new_readme:
+                  errs.append(f"{readme_file} 不能删除离线评测诚实边界说明")
+
+              old_lines = old_readme.splitlines()
+              bench_start, bench_end = None, len(old_lines)
+              for lineno, line in enumerate(old_lines, start=1):
+                  if line.strip() == "## 离线评测":
+                      bench_start = lineno
+                  elif bench_start is not None and line.startswith("## "):
+                      bench_end = lineno - 1
+                      break
+              if bench_start is None:
+                  return [f"{readme_file} 缺少“## 离线评测”小节，无法校验评测摘要改动"]
+
+              diff_text = subprocess.check_output(
+                  ["git", "diff", "-U0", f"{base}...HEAD", "--", readme_file],
+                  text=True,
+              )
+              hunk_re = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+              current_range: tuple[int, int, int] | None = None
+              current_changes: list[str] = []
+
+              def validate_hunk(rng: tuple[int, int, int], changes: list[str]) -> None:
+                  old_start, old_count, old_end = rng
+                  if bench_start <= old_start <= bench_end and bench_start <= old_end <= bench_end:
+                      return
+                  if old_count > 0 and changes and all("个合成场景" in ln for ln in changes):
+                      return
+                  errs.append(
+                      f"{readme_file} 第 {old_start} 行附近改动超出评测摘要范围（仅允许修改“## 离线评测”小节及场景计数）"
+                  )
+
+              for line in diff_text.splitlines():
+                  m = hunk_re.match(line)
+                  if m:
+                      if current_range is not None:
+                          validate_hunk(current_range, current_changes)
+                      old_start = int(m.group(1))
+                      old_count = int(m.group(2)) if m.group(2) is not None else 1
+                      old_end = old_start if old_count == 0 else old_start + old_count - 1
+                      current_range = (old_start, old_count, old_end)
+                      current_changes = []
+                  elif current_range is not None and (line.startswith("+") or line.startswith("-")):
+                      if not line.startswith("+++") and not line.startswith("---"):
+                          current_changes.append(line[1:])
+              if current_range is not None:
+                  validate_hunk(current_range, current_changes)
+              return errs
+
 
           numstat = subprocess.check_output(
               ["git", "-c", "core.quotepath=false", "diff", "--no-renames", "--numstat", f"{base}...HEAD"],
               text=True,
           )
-          files, total, reasons = [], 0, []
+          rows = []
           for row in numstat.splitlines():
               parts = row.split("\t")
               if len(parts) < 3:
@@ -73,23 +265,34 @@ jobs:
               add_s, del_s, path = parts[0], parts[1], parts[-1].strip()
               while path.startswith("./"):
                   path = path[2:]
-              files.append(path)
+              rows.append((add_s, del_s, path))
+
+          all_files = {path for _, _, path in rows}
+          counted_files, counted_lines, reasons = [], 0, []
+          for add_s, del_s, path in rows:
               if not add_s.isdigit() or not del_s.isdigit():
                   reasons.append(f"包含二进制文件改动：{path}")
                   continue
-              total += int(add_s) + int(del_s)
+              line_delta = int(add_s) + int(del_s)
+              if not is_generated(path):
+                  counted_files.append(path)
+                  counted_lines += line_delta
+
               if path in additive:
-                  if int(del_s) > 0:
-                      reasons.append(f"红线测试 {path} 只允许新增，不允许删除或修改既有行（删除 {del_s} 行）")
-              elif not any(path.startswith(prefix) for prefix in allowed):
+                  reasons.extend(check_additive_ast(path))
+              elif path == readme_file:
+                  reasons.extend(check_readme_benchmark_edit(all_files, line_delta))
+              elif path in allowed_files or any(path.startswith(prefix) for prefix in allowed_prefixes):
+                  pass
+              else:
                   reasons.append(f"改动路径不在自动合入白名单内：{path}")
 
-          if not files:
+          if not rows:
               reasons.append("未检测到任何文件改动")
-          if len(files) > max_files:
-              reasons.append(f"改动文件数 {len(files)} 超过上限 {max_files}")
-          if total > max_lines:
-              reasons.append(f"改动总行数 {total} 超过上限 {max_lines}")
+          if len(counted_files) > max_files:
+              reasons.append(f"非生成改动文件数 {len(counted_files)} 超过上限 {max_files}")
+          if counted_lines > max_lines:
+              reasons.append(f"非生成改动总行数 {counted_lines} 超过上限 {max_lines}")
 
           if reasons:
               print("\n".join("- " + r for r in reasons))
