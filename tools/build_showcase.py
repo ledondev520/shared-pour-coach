@@ -24,7 +24,7 @@ from benchmark import RESULT, SYSTEMS, faults, rows  # noqa: E402
 from shared_pour_coach import __version__  # noqa: E402
 from shared_pour_coach.cli import DEMO, screens  # noqa: E402
 from shared_pour_coach.hal.camera import replay_frame  # noqa: E402
-from shared_pour_coach.hal.display import FLOW_BAND, bed_line, clock, layout, to_svg  # noqa: E402
+from shared_pour_coach.hal.display import FLOW_BAND, bed_line, clock, layout, stdlib_measure, to_svg  # noqa: E402
 from shared_pour_coach.hal.pixels import read_ppm  # noqa: E402
 from shared_pour_coach.hal.scale import load_replay  # noqa: E402
 from shared_pour_coach.models import BedReport, Phase  # noqa: E402
@@ -83,7 +83,7 @@ class Cup:
 
         def watch(now: int, engine, cues: list) -> None:
             for cue in cues:
-                self.moments.append((cue, engine.phase, layout(engine.view(now))))
+                self.moments.append((cue, engine.phase, layout(engine.view(now), measure=stdlib_measure)))
 
         self.audit = run_replay(self.records, OfflineProvider(), session="demo", folder=DEMO.parent, on_tick=watch).completed[0]
         self.said = {v["t_ms"]: v["text"] for v in self.audit["voice"]}
@@ -286,7 +286,7 @@ def build() -> dict[Path, str]:
     parts |= benchmark_parts(json.loads(RESULT.read_text(encoding="utf-8")))
     page = Path(__file__).with_name("showcase.html").read_text(encoding="utf-8")
     page = re.sub(r"\{\{(\w+)\}\}", lambda slot: parts[slot[1]], page)
-    return {PAGE: page} | {HUD / f"{name}.svg": to_svg(ops) + "\n" for name, ops in screens(cup.records, DEMO.parent).items()}
+    return {PAGE: page} | {HUD / f"{name}.svg": to_svg(ops) + "\n" for name, ops in screens(cup.records, DEMO.parent, measure=stdlib_measure).items()}
 
 
 def _unpacked(text: str) -> str:

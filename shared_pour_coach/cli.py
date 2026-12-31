@@ -147,7 +147,7 @@ def evaluate(args: argparse.Namespace) -> int:
     return subprocess.call([sys.executable, str(script), *options])
 
 
-def screens(records: list[dict], folder: Path) -> dict[str, list]:
+def screens(records: list[dict], folder: Path, *, measure=None) -> dict[str, list]:
     """One telling moment of each phase in a replayed cup, as display lists."""
     wanted = {
         "1-idle": lambda engine, view: view.phase is Phase.IDLE,
@@ -162,7 +162,7 @@ def screens(records: list[dict], folder: Path) -> dict[str, list]:
         view = engine.view(now)
         for name, fits in wanted.items():
             if name not in found and fits(engine, view):
-                found[name] = layout(view)
+                found[name] = layout(view, measure=measure)
 
     active = BeanCard("示例豆", "哥伦比亚 慧兰", "水洗", freshness="黄金赏味峰 · 还能冲 4 杯", recipe=default_recipe())  # as the bar would name one
     run_replay(records, get_provider("offline"), bean=active, folder=folder, on_tick=watch)
