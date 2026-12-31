@@ -180,13 +180,37 @@ def default_measure() -> Measure:
     return stdlib_measure
 
 
+_CLOSING_PUNCT = frozenset("，。、！？；：)）”%】》」』]")
+
+
 def wrap(text: str, width: int, size: int, lines: int, *, bold: bool = False, measure: Measure | None = None) -> list[str]:
-    """Break at the last space or comma if there is one, never before closing punctuation; "…" marks lost text."""
+    """Break at a useful space or comma, pull closing punctuation with its preceding char; "…" marks lost text."""
     measure = measure or default_measure()
-    out, line = [], ""
-    for char in text:
-        if measure(line + char, size, bold) > width and char not in "，。、！？；：)）”% ":
-            cut = max(line.rfind(" "), line.rfind("，")) + 1 or len(line)
+    out: list[str] = []
+    line = ""
+    for index, char in enumerate(text):
+        if not line and char == " " and out:
+            continue
+        if line and measure(line + char, size, bold) > width:
+            if char == " ":
+                out.append(line)
+                line = ""
+                continue
+            soft = max(line.rfind(" "), line.rfind("，")) + 1
+            remaining = lines - len(out) - 1
+            tail = line[soft:] + char
+            if (soft > 0 and tail[0] not in _CLOSING_PUNCT and measure(tail, size, bold) <= width
+                    and (measure(line[:soft], size, bold) >= width / 2
+                         or (remaining > 0 and measure((line[soft:] + text[index:]).strip(), size, bold) <= width * remaining))):
+                cut = soft
+            elif char in _CLOSING_PUNCT:
+                cut = len(line) - 1
+                while cut > 1 and line[cut] in _CLOSING_PUNCT:
+                    cut -= 1
+                if cut == 0 or line[cut] in _CLOSING_PUNCT or line[cut] == " " or measure(line[cut:] + char, size, bold) > width:
+                    cut = len(line)
+            else:
+                cut = len(line)
             out.append(line[:cut])
             line = line[cut:]
         line += char
