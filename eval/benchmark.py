@@ -66,12 +66,16 @@ def run(scenario: Scenario, system: str) -> dict:
 
     delays = [min((t - m.start_s for code, t in said if names(code, t, m)), default=None) for m in scenario.mistakes]
     minutes = outcome.get("brew", {}).get("timer_ms", 0) / 60_000
+    unmatched = [f"{t:.1f}s {code}" for code, t in said if not any(names(code, t, m) for m in scenario.mistakes)]
+    voice_drift = unmatched if system == "baseline" and scenario.voice_mutated else []
     result = {
         "said": [f"{t:.1f}s {code}" for code, t in said],
         "caught": [{"mistake": m.code, "seen_by": m.seen_by, "delay_s": None if d is None else round(d, 1)} for m, d in zip(scenario.mistakes, delays)],
-        "false_alarms": [f"{t:.1f}s {code}" for code, t in said if not any(names(code, t, m) for m in scenario.mistakes)],
+        "false_alarms": [] if voice_drift else unmatched,
         "stages_announced": min(scenario.stages, sum(c.code == "stage" for c in cues)),
     }
+    if voice_drift:
+        result["voice_drift"] = voice_drift
     if minutes:
         during = [c for c in cues if c.spoken and START_MS <= c.t_ms <= START_MS + minutes * 60_000]
         result["spoken_per_min"] = round(len(during) / minutes, 1)
@@ -83,7 +87,9 @@ def run(scenario: Scenario, system: str) -> dict:
 
 def summarise(runs: list[tuple[Scenario, dict]]) -> dict:
     caught = [c for _, r in runs for c in r["caught"]]
-    alarms, total = sum(len(r["false_alarms"]) for _, r in runs), sum(len(r["said"]) for _, r in runs)
+    drift = sum(len(r.get("voice_drift", ())) for _, r in runs)
+    alarms = sum(len(r["false_alarms"]) for _, r in runs)
+    total = sum(len(r["said"]) - len(r.get("voice_drift", ())) for _, r in runs)
     rates = [r["spoken_per_min"] for _, r in runs if "spoken_per_min" in r]
 
     def sensor(name: str) -> dict:
@@ -93,6 +99,7 @@ def summarise(runs: list[tuple[Scenario, dict]]) -> dict:
 
     out = {"mistakes": {name: sensor(name) for name in ("scale", "camera")},
            "problem_cues": total, "false_alarms": alarms,
+           **({"voice_drift": drift} if drift else {}),
            "stages_announced": {"done": sum(r["stages_announced"] for _, r in runs), "total": sum(s.stages for s, _ in runs)},
            "spoken_per_min": {"median": round(median(rates), 1), "max": max(rates)}}
     checks = [c for _, r in runs for c in r.get("checks", ())]
@@ -108,6 +115,7 @@ def summarise(runs: list[tuple[Scenario, dict]]) -> dict:
 def benchmark(scenarios: list[Scenario]) -> dict:
     runs = {system: [(s, run(s, system)) for s in scenarios] for system in SYSTEMS}
     details = [{"id": s.id, "group": s.group, "title": s.title,
+                **({"voice_mutated": True} if s.voice_mutated else {}),
                 **{system: {k: v for k, v in runs[system][i][1].items() if k != "_cues"} for system in SYSTEMS}} for i, s in enumerate(scenarios)]
     return {"schema": "shared-pour-coach/benchmark@1", "note": NOTE, "synthetic": True, "live_hardware": False, "provider": "offline",
             "scenario_count": len(scenarios), "summary": {system: summarise(runs[system]) for system in SYSTEMS}, "scenarios": details}
@@ -131,10 +139,11 @@ def rows(result: dict) -> list[tuple[str, str, str]]:
 
 
 def faults(item: dict, system: str) -> list[str]:
-    """What went wrong in one scenario. The baseline is not blamed for what no scale can show."""
+    """What went wrong in one scenario. The baseline is not blamed for what no scale can show or unheard voice recipe changes."""
     r = item[system]
+    alarms = [] if system == "baseline" and item.get("voice_mutated") else r["false_alarms"]
     return ([f"漏报 {c['mistake']}" for c in r["caught"] if c["delay_s"] is None and (system == "coach" or c["seen_by"] == "scale")]
-            + [f"误报 {x}" for x in r["false_alarms"]] + [f"未通过 {c['skill']}:{c['what']}" for c in r.get("checks", ()) if not c["ok"]])
+            + [f"误报 {x}" for x in alarms] + [f"未通过 {c['skill']}:{c['what']}" for c in r.get("checks", ()) if not c["ok"]])
 
 
 def report(result: dict) -> str:

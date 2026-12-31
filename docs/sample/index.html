@@ -897,14 +897,14 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <thead><tr><th scope="col">指标</th><th scope="col">计时器 + 秤</th><th scope="col">多模态教练</th></tr></thead><tbody>
 <tr><th scope="row">秤看得见的错误，指出，中位延迟</th><td>5/5，1.9 s</td><td>5/5，1.9 s</td></tr>
 <tr><th scope="row">只有画面看得见的错误，指出，中位延迟</th><td>0/15</td><td>13/15，3.1 s</td></tr>
-<tr><th scope="row">误报 / 全部纠错提示</th><td>3/8</td><td>0/25</td></tr>
+<tr><th scope="row">误报 / 全部纠错提示</th><td>0/5</td><td>0/25</td></tr>
 <tr><th scope="row">分段播报</th><td>125/125</td><td>125/125</td></tr>
 <tr><th scope="row">每分钟说话次数，中位 / 最高</th><td>2.8 / 3.7</td><td>3.6 / 4.7</td></tr>
 </tbody></table>
   </div>
   <p style="margin-top: 16px">11383 帧画面里只送出 1259 帧，占 11%。认豆袋、看粉床、听指令这些功能检查通过 45/45 项。</p>
   <h3>没做到的</h3>
-<ul><li>浓雾里冲壁：看不清就不该硬说（多模态教练）：没指出水流冲到滤纸</li><li>坑很浅（多模态教练）：没指出粉床冲出坑</li><li>开始前把十段改成三段（计时器 + 秤）：误报 3 次</li></ul>
+<ul><li>浓雾里冲壁：看不清就不该硬说（多模态教练）：没指出水流冲到滤纸</li><li>坑很浅（多模态教练）：没指出粉床冲出坑</li></ul>
   <details><summary>42 个合成场景逐个看</summary>
   <div class="scroll">
 <table class="wide">
@@ -948,7 +948,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <tr><th scope="row">问这段注到多少</th><td>没测</td><td>功能检查 1/1</td></tr>
 <tr><th scope="row">问液面，必须看画面</th><td>没指出液面太高</td><td>2.1 秒后指出液面太高，功能检查 1/1</td></tr>
 <tr><th scope="row">冲到一半改总水量</th><td>没测</td><td>功能检查 2/2</td></tr>
-<tr><th scope="row">开始前把十段改成三段</th><td>误报 3 次</td><td>功能检查 2/2</td></tr>
+<tr><th scope="row">开始前把十段改成三段</th><td>未听见语音改配方，触发提示 3 次（不计误报）</td><td>功能检查 2/2</td></tr>
 <tr><th scope="row">离谱的水量要拒绝</th><td>没测</td><td>功能检查 2/2</td></tr>
 <tr><th scope="row">说出口感，得到下一杯建议</th><td>没测</td><td>功能检查 2/2</td></tr>
 </tbody></table>
