@@ -113,7 +113,11 @@ def fit(text: str, width: int, sizes: tuple[int, ...]) -> tuple[str, int]:
     for size in sizes:
         if text_width(text, size) <= width:
             return text, size
-    return wrap(text, width, sizes[-1], 1)[0], sizes[-1]
+    size = sizes[-1]
+    cut = len(text)
+    while cut and text_width(text[:cut] + "…", size) > width:
+        cut -= 1
+    return text[:cut].rstrip() + "…", size
 
 
 def _header(title: str, right: str) -> list[Op]:

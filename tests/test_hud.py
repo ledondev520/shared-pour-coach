@@ -81,6 +81,51 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(display.wrap("下杯研磨细半格，水流收在中心", 592, 48, 2), ["下杯研磨细半格，", "水流收在中心"])
         self.assertEqual(display.wrap("一二三四。", 32 * 4, 32, 2), ["一二三四。"])  # a full stop never starts a line
 
+    def test_fit_truncates_by_character_on_single_line(self):
+        live = "1:14 · 91-92°C · 10 段 · 中细均匀（稳流前提下略细半格增浓度）"
+        shown, size = display.fit(live, 592, (32, 24))
+        self.assertEqual(size, 24)
+        self.assertLessEqual(text_width(shown, size), 592)
+        self.assertEqual(shown, "1:14 · 91-92°C · 10 段 · 中细均匀（稳流前提下略…")
+
+        # Trailing whitespace before the ellipsis is trimmed.
+        trimmed, _ = display.fit("甲乙丙 丁戊己", text_width("甲乙丙 …", 24), (24,))
+        self.assertEqual(trimmed, "甲乙丙…")
+        self.assertEqual(display.fit("甲乙丙", 0, (24,)), ("…", 24))
+
+    def test_single_line_metadata_retains_trailing_cjk_across_screens(self):
+        # _idle(): idle_long retains characters from the process string instead of ending at "· …"
+        idle_meta = next(op for op in layout(VIEWS["idle_long"]) if isinstance(op, Label) and op.text.startswith("埃塞俄比亚"))
+        self.assertEqual(idle_meta.size, 24)
+        self.assertLessEqual(text_width(idle_meta.text, idle_meta.size), 544)
+        self.assertTrue(idle_meta.text.endswith("…"))
+        self.assertIn("· 厌氧", idle_meta.text)
+
+        # _bean_scan(): overflowing trailing CJK segment fills sidebar width before "…"
+        scan_view = HudView(Phase.BEAN_SCAN, "认出来了", bean=BeanCard("豆", "埃塞俄比亚 · 厌氧日晒低温慢干", "水洗 · 细长说明文字内容", "2026-12-18"))
+        scan_origin = next(op for op in layout(scan_view) if isinstance(op, Label) and op.text.startswith("埃塞俄比亚"))
+        self.assertEqual(scan_origin.size, 24)
+        self.assertLessEqual(text_width(scan_origin.text, scan_origin.size), 224)
+        self.assertTrue(scan_origin.text.endswith("…"))
+        self.assertIn("· 厌", scan_origin.text)
+
+        # _prep_dose(): live bar grind instruction retains leading grind characters
+        live_recipe = replace(TEN, dose_g=15, water_g=210, temp_c="91-92°C", grind="中细均匀（稳流前提下略细半格增浓度）")
+        dose_view = HudView(Phase.PREP_DOSE, "粉 15 克，水 210 克", recipe=live_recipe, dose_g=15.0, status="秤在线 60%")
+        dose_line = next(op for op in layout(dose_view) if isinstance(op, Label) and op.y == 270)
+        self.assertEqual(dose_line.size, 24)
+        self.assertLessEqual(text_width(dose_line.text, dose_line.size), 592)
+        self.assertEqual(dose_line.text, "1:14 · 91-92°C · 10 段 · 中细均匀（稳流前提下略…")
+
+        # _review(): overflowing trailing CJK bed summary retains leading characters
+        long_bed = "粉床偏斜 · 挂壁多 · 细粉堵塞导致尾段滴滤显著变慢并偏苦"
+        with mock.patch.object(display, "bed_line", return_value=long_bed):
+            review_bed = next(op for op in layout(VIEWS["review"]) if isinstance(op, Label) and op.y == 290)
+        self.assertEqual(review_bed.size, 24)
+        self.assertLessEqual(text_width(review_bed.text, review_bed.size), 592)
+        self.assertTrue(review_bed.text.endswith("…"))
+        self.assertIn("· 细粉堵塞", review_bed.text)
+
     def test_the_brew_needs_a_plan(self):
         with self.assertRaises(ValueError):
             layout(HudView(Phase.BREWING))
