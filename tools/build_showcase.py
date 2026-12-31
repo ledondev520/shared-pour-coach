@@ -137,7 +137,7 @@ class Cup:
     # --- parts of the page
 
     def jump(self, code: str, label: str) -> str:
-        return f'<a href="#cup" data-show="{self.number(code)}">{escape(label)}</a>'
+        return f'<a href="#hud" data-show="{self.number(code)}">{escape(label)}</a>'
 
     def matrix(self, result: dict) -> str:
         """The organisers' own words, and for each what this page can show for it."""
@@ -427,7 +427,7 @@ class Cup:
             if code:
                 i = self.number(code)
                 s = self.brew_s(self.moments[i][0].t_ms)
-                link = f'<a href="#cup" data-show="{i}">看 {clock(s) if s is not None else PHASES[self.moments[i][1]]}</a>'
+                link = f'<a href="#hud" data-show="{i}">看 {clock(s) if s is not None else PHASES[self.moments[i][1]]}</a>'
             return task, f"<code>{MODELS[role]}</code>", escape(given), escape(changed), link if code else ""
 
         return table(("要做的事", "真机上的模型", "它拿到什么，看出什么", "因此改变了什么", "那一刻"), [
