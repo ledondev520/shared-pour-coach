@@ -164,7 +164,7 @@ pip install bleak
 cd /maixapp/apps/shared_pour_coach && python3 -m shared_pour_coach doctor
 ```
 
-- [ ] `doctor` 里除了 `MAP_API_KEY` 和预存语音，其余都是“有”。首页出现“分杯教练”图标。
+- [ ] `doctor` 里除了 `MAP_API_KEY` 和预存语音，其余都是“有”（`HUD 字体` 在未装 Pillow 时会显示自带点阵字，板上只需 `pip install bleak`）。首页出现“分杯教练”图标。
 
 **3. Key 和模型**
 
@@ -174,7 +174,7 @@ cd /maixapp/apps/shared_pour_coach && python3 -m shared_pour_coach doctor
 MAP_API_KEY=你的个人 Key
 ```
 
-这里必须是在 MAP 控制台创建的个人 Key。板子扫码绑定得到的凭证只给预装应用和 O5 Harness 用。
+这里必须是在 MAP 控制台创建的个人 Key。板子扫码绑定得到的凭证只给预装应用和 O5 Harness 用。启动器直接解析这个文件（不经过子 shell），支持 `KEY=VALUE`、`export KEY="VALUE"`、单双引号、空行和 `#` 注释（含引号外的行内 `#` 注释），同一份文件既能给首页启动器读，也能用下面的命令导入当前 SSH：
 
 ```bash
 set -a; . /root/shared_pour_coach.env; set +a
@@ -185,7 +185,7 @@ python3 -m shared_pour_coach doctor --check-models
 
 **4. 只接秤**
 
-关掉吧台的 ESP32-S3。从 SSH 运行之前要让首页让出屏幕：
+关掉吧台的 ESP32-S3。从 SSH 运行之前要让首页让出屏幕（如果期间 SSH 断开导致黑屏，重新连上 SSH 执行 `systemctl start launcher.service` 或重启板子即可恢复首页）：
 
 ```bash
 systemctl stop launcher.service
@@ -217,23 +217,27 @@ python3 -m shared_pour_coach live --scale ble --camera maix --mic touch
 
 **7. 从首页启动，冲一杯真的**
 
+先趁首页还停着，在 SSH 里直接跑一次首页同款入口，确认 `/root/shared_pour_coach.env` 和 `SHARED_POUR_ARGS` 解析正常（能正常进界面后按 Ctrl-C 退出），再恢复首页：
+
 ```bash
+python3 /maixapp/apps/shared_pour_coach/main.py
 systemctl start launcher.service
 ```
 
-- [ ] 点“分杯教练”图标，冲完一杯，`/maixapp/apps/shared_pour_coach/runs/` 里出现审计记录。
+- [ ] 预检无报错退出；再点首页“分杯教练”图标，冲完一杯，`/maixapp/apps/shared_pour_coach/runs/` 里出现审计记录。
+- [ ] 如果参数写错或依赖缺失，首页会直接弹出错误提示而不是静默退出。
 - [ ] 看审计里 `model_calls` 的 `latency_ms` 和 `error`。时限太紧就换模型。
 - [ ] 冲煮时另开一个 SSH 看内存：`ps -C python3 -o rss,args`，目标是低于 120 MB。
 
 **8. 自动停表**
 
-前面都正常以后，在 `/root/shared_pour_coach.env` 里加一行 `SHARED_POUR_ARGS="--no-dry-run"`。
+前面都正常以后，在 `/root/shared_pour_coach.env` 里加一行 `SHARED_POUR_ARGS="--no-dry-run"`（默认仍是 dry-run，不会自动停表）。
 
 - [ ] 提起滤杯约 1.2 秒后，秤自己停止计时。
 
 **9. 唤醒词（可选）**
 
-把 `SHARED_POUR_ARGS` 改成包含 `--mic keyword`，喊“教练”代替点屏幕。这部分按第一代 MaixCAM 的文档写成，识别不稳就继续用触摸。
+把 `SHARED_POUR_ARGS` 改成包含 `--mic keyword`，喊“教练”代替点屏幕（启用 `--mic` 需要 `/root/shared_pour_coach.env` 里已配置 `MAP_API_KEY`，否则启动器会拒绝启动并在屏幕上提示原因）。这部分按第一代 MaixCAM 的文档写成，识别不稳就继续用触摸。
 
 ### 触摸怎么用
 

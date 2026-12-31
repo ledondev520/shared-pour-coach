@@ -69,6 +69,18 @@ class DoctorTest(unittest.TestCase):
             code, text = run("doctor", "--check-models")
             self.assertEqual((code, "连接失败" in text), (1, True))
 
+    def test_hud_font_reports_usable_with_and_without_pillow(self):
+        real_find_spec = cli.find_spec
+        with environment(), mock.patch.object(cli, "find_spec", side_effect=lambda name: None if name == "PIL" else real_find_spec(name)):
+            code, text = run("doctor")
+        self.assertEqual(code, 0)
+        self.assertIn("[有] HUD 字体：自带点阵字", text)
+        with environment(), mock.patch.object(cli, "find_spec", side_effect=lambda name: object() if name == "PIL" else real_find_spec(name)), \
+                mock.patch.object(cli, "find_font", return_value="/fake/font.otf"):
+            code, text = run("doctor")
+        self.assertEqual(code, 0)
+        self.assertIn("[有] HUD 字体：Pillow + /fake/font.otf", text)
+
 
 class ReplayTest(Temporary):
     def test_the_demo_cup(self):
@@ -217,6 +229,41 @@ class BoardPackageTest(Temporary):
             self.assertEqual((os.environ["MAP_API_KEY"], os.environ["SHARED_POUR_ROLE"], "# comment" in os.environ), ("already set", "x=y", False))
             self.launcher()["load_settings"](self.folder / "missing.env")
 
+    def test_settings_file_shell_syntax(self):
+        file = self.folder / "shell.env"
+        file.write_text(
+            "# full-line comment\n"
+            'export MAP_API_KEY="secret-key" # personal key\n'
+            "  export   SHARED_POUR_ROLE='from single' # trailing\n"
+            "SHARED_POUR_ARGS=--no-dry-run --mic keyword # inline comment\n"
+            'SHARED_POUR_NOTE="keep # inside quotes" # outside comment\n'
+        )
+        with environment():
+            self.launcher()["load_settings"](file)
+            self.assertEqual(os.environ.get("MAP_API_KEY"), "secret-key")
+            self.assertNotIn("export MAP_API_KEY", os.environ)
+            self.assertEqual(os.environ.get("SHARED_POUR_ROLE"), "from single")
+            self.assertEqual(os.environ.get("SHARED_POUR_ARGS"), "--no-dry-run --mic keyword")
+            self.assertEqual(os.environ.get("SHARED_POUR_NOTE"), "keep # inside quotes")
+
+    def test_settings_file_unclosed_quote_does_not_leak_secret(self):
+        file = self.folder / "broken.env"
+        file.write_text('export MAP_API_KEY="super-secret-value\n')
+        with environment(), self.assertRaises(ValueError) as ctx:
+            self.launcher()["load_settings"](file)
+        self.assertNotIn("super-secret-value", str(ctx.exception))
+
+    def test_mic_without_api_key_is_rejected(self):
+        main = self.launcher()
+        for raw in ("--mic keyword", "--mic=keyword", "--mic touch"):
+            with environment(SHARED_POUR_ARGS=raw), self.assertRaises(ValueError) as ctx:
+                main["arguments"]()
+            self.assertIn("MAP_API_KEY", str(ctx.exception))
+            self.assertIn("--mic", str(ctx.exception))
+        with environment(SHARED_POUR_ARGS="--mic none"):
+            args = cli._parser().parse_args(main["arguments"]())
+            self.assertEqual((args.provider, args.mic, args.dry_run), ("none", "none", True))
+
     def test_a_failed_start_is_shown_on_the_screen(self):
         shown = []
         app = mock.Mock(set_exit_msg=lambda code, text: shown.append((code, text)))
@@ -227,6 +274,47 @@ class BoardPackageTest(Temporary):
                 self.assertRaises(SystemExit):
             main["run"]()
         self.assertEqual(shown, [(13, "蓝牙直连需要 bleak: pip install bleak")])
+
+    def test_launcher_forwards_parse_and_config_errors_to_exit_msg(self):
+        main, here = self.launcher(), os.getcwd()
+        self.addCleanup(os.chdir, here)
+
+        def run_with(env: dict[str, str], settings_file: Path | None = None) -> list[tuple[int, str]]:
+            shown: list[tuple[int, str]] = []
+            app = mock.Mock(set_exit_msg=lambda code, text: shown.append((code, text)))
+            fake = mock.Mock(app=app, err=mock.Mock(**{"Err.ERR_RUNTIME": 13}))
+            with environment(**env), mock.patch.object(sys, "path", list(sys.path)), mock.patch.dict(sys.modules, {"maix": fake}), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main["run"](settings_file)
+            return shown
+
+        # Unclosed quote in SHARED_POUR_ARGS
+        shown = run_with({"SHARED_POUR_ARGS": '--no-dry-run "unclosed'})
+        self.assertEqual(len(shown), 1)
+        self.assertEqual(shown[0][0], 13)
+        self.assertIn("SHARED_POUR_ARGS", shown[0][1])
+
+        # argparse exit code 2 on unknown flag typo
+        shown = run_with({"SHARED_POUR_ARGS": "--no-dryrun"})
+        self.assertEqual(len(shown), 1)
+        self.assertEqual(shown[0][0], 13)
+        self.assertIn("--no-dryrun", shown[0][1])
+
+        # --mic keyword without MAP_API_KEY
+        shown = run_with({"SHARED_POUR_ARGS": "--mic keyword"})
+        self.assertEqual(len(shown), 1)
+        self.assertEqual(shown[0][0], 13)
+        self.assertIn("MAP_API_KEY", shown[0][1])
+        self.assertIn("--mic", shown[0][1])
+
+        # Unclosed quote in env file (must not leak secret value)
+        bad_env = self.folder / "bad.env"
+        bad_env.write_text('export MAP_API_KEY="top-secret-unclosed\n')
+        shown = run_with({}, settings_file=bad_env)
+        self.assertEqual(len(shown), 1)
+        self.assertEqual(shown[0][0], 13)
+        self.assertTrue(shown[0][1])
+        self.assertNotIn("top-secret-unclosed", shown[0][1])
 
 
 class GeneratedFilesTest(unittest.TestCase):
