@@ -115,41 +115,68 @@ def with_dose(recipe: Recipe, dose_g: float) -> Recipe:
     return replace(recipe, dose_g=dose_g, water_g=round(recipe.water_g * k, 1), stages=stages)
 
 
+def _validate_stages(stages: tuple[Stage, ...]) -> None:
+    if not stages:
+        raise ValueError("当前配方暂时改不了")
+    prev_target, prev_start = 0.0, 0.0
+    for i, s in enumerate(stages):
+        if s.target_g <= prev_target or s.pour_s <= 0 or s.start_s < (prev_start if i else 0.0):
+            raise ValueError("当前配方暂时改不了")
+        prev_target, prev_start = s.target_g, s.start_s
+
+
 def adjust(recipe: Recipe, name: str, value: float | None, poured_g: float = 0.0, elapsed_s: float = 0.0) -> Recipe:
     """Apply one routed voice command. Raises ValueError with a sentence the coach can say."""
     limits = {"set_water": (60, 800, "水量"), "set_stages": (1, MAX_STAGES, "段数"),
               "set_temp": (80, 100, "水温"), "set_dose": (5, 45, "粉量")}
+    if name not in limits:
+        raise ValueError("这个参数暂时改不了")
     lo, hi, noun = limits[name]
     if value is None or not lo <= value <= hi:
         raise ValueError(f"{noun}要在 {lo} 到 {hi} 之间")
     if name == "set_temp":
-        return replace(recipe, temp_c=f"{value:g}°C")
+        updated = replace(recipe, temp_c=f"{value:g}°C")
+        _validate_stages(updated.stages)
+        return updated
     if name == "set_dose":
         if poured_g > 5:
             raise ValueError("已经开始注水，粉量不能再改")
-        return with_dose(recipe, value)
-    base = poured_g if poured_g > 5 else 0.0
+        updated = with_dose(recipe, value)
+        _validate_stages(updated.stages)
+        return updated
+    base = poured_g if poured_g > OVERSHOOT_G else 0.0
     done = sum(s.target_g <= poured_g + 2 for s in recipe.stages) if base else 0
     if name == "set_water":
-        if value <= base:
-            raise ValueError(f"已经注了 {base:.0f} 克，不能改少")
-        if done == len(recipe.stages):
+        floor_g = max(base, recipe.stages[done - 1].target_g if done else 0.0)
+        if value <= floor_g:
+            raise ValueError(f"已经注了 {floor_g:.0f} 克，不能改少")
+        planned_end = recipe.stages[-1].target_g if recipe.stages else recipe.water_g
+        if done == len(recipe.stages) or planned_end <= base:
             raise ValueError("水已经注完了，下一杯再改")
-        k = (value - base) / (recipe.water_g - base)
+        k = (value - base) / (planned_end - base)
         left = tuple(replace(s, target_g=round(base + (s.target_g - base) * k, 1), pour_s=round(s.pour_s * k, 1))
                      for s in recipe.stages[done:])
-        return replace(recipe, water_g=float(value), stages=recipe.stages[:done] + left)
+        updated = replace(recipe, water_g=float(value), stages=recipe.stages[:done] + left)
+        _validate_stages(updated.stages)
+        return updated
     count = int(value)
     if not base:
-        return replace(recipe, stages=plan(recipe.dose_g, recipe.water_g, count, recipe.total_s))
+        updated = replace(recipe, stages=plan(recipe.dose_g, recipe.water_g, count, recipe.total_s))
+        _validate_stages(updated.stages)
+        return updated
     if poured_g > (recipe.stages[done - 1].target_g if done else 0) + OVERSHOOT_G and done < len(recipe.stages):
         done += 1  # the pour in progress keeps its target
     rest = count - done
-    if done == len(recipe.stages) or rest < 1:
+    if done == 0 or done == len(recipe.stages) or rest < 1:
         raise ValueError(f"已到第{done}段，改不成 {count} 段")
     kept, first = recipe.stages[:done], recipe.stages[done].start_s
+    remaining_g = recipe.stages[-1].target_g - kept[-1].target_g
+    step = remaining_g / rest
+    if remaining_g <= 0 or round(step / FLOW_GPS, 1) <= 0:
+        raise ValueError(f"剩余水量不够，改不成 {count} 段")
     gap = max((recipe.total_s - DRAWDOWN_S - first) / rest, 12.0)
-    step = (recipe.water_g - kept[-1].target_g) / rest
     tail = tuple(Stage(round(first + gap * k, 1), round(kept[-1].target_g + step * (k + 1), 1), round(step / FLOW_GPS, 1),
                        label(done + k, count)) for k in range(rest))
-    return replace(recipe, stages=kept + tail)
+    updated = replace(recipe, stages=kept + tail)
+    _validate_stages(updated.stages)
+    return updated

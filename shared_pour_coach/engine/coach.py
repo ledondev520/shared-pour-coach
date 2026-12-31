@@ -505,16 +505,24 @@ class CoachEngine:
             return
         poured, elapsed = (self.brew.peak_g, self.brew.timer_ms(now_ms) / 1000) if self.brew else (0.0, 0.0)
         try:
-            self.recipe = recipes.adjust(self.recipe, action.name, action.value, poured, elapsed)
+            updated = recipes.adjust(self.recipe, action.name, action.value, poured, elapsed)
         except ValueError as e:
             self.guard.offer("refused", now_ms, str(e))
             return
+        except Exception:
+            self.guard.offer("refused", now_ms, "暂时改不了，继续按原配方")
+            return
+        confirm = {
+            "set_water": f"好，总水量 {updated.water_g:.0f} 克", "set_stages": f"好，改成 {len(updated.stages)} 段",
+            "set_temp": f"好，水温 {updated.temp_c}", "set_dose": f"好，粉{updated.dose_g:g}克，水{updated.water_g:.0f}克",
+        }.get(action.name)
+        if not confirm:
+            self.guard.offer("refused", now_ms, "这个参数暂时改不了")
+            return
+        self.recipe = updated
         if self.brew:
             self.brew.recipe, self._announced = self.recipe, -1
-        plan = self.recipe
-        self.guard.offer("adjusted", now_ms, {
-            "set_water": f"好，总水量 {plan.water_g:.0f} 克", "set_stages": f"好，改成 {len(plan.stages)} 段",
-            "set_temp": f"好，水温 {plan.temp_c}", "set_dose": f"好，粉{plan.dose_g:g}克，水{plan.water_g:.0f}克"}[action.name])
+        self.guard.offer("adjusted", now_ms, confirm)
 
     # --- outputs -------------------------------------------------------------------------------
 
