@@ -75,7 +75,7 @@ class ReplayTest(Temporary):
         audit, shots = self.folder / "new/audit.json", self.folder / "hud"
         code, text = run("replay", "--audit", str(audit), "--hud", str(shots))
         self.assertEqual(code, 0)
-        story = ("没看清，靠近一点再试", "认出来了，古吉 罕贝拉", "粉 15.2 克", "第 2 段，注到 141 克", "水流偏外，收回中心", "好，总水量 220 克", "液面还高，先等等",
+        story = ("没看清，靠近一点再试", "认出来了，水温 90 度", "粉 15.2 克", "第 2 段，注到 141 克", "水流偏外，收回中心", "好，总水量 220 克", "液面还高，先等等",
                  "滴完了，拿起滤杯", "尝一口", "下杯研磨细半格，水流收在中心", "[同步 dry-run] 没有发送")
         places = [text.find(line) for line in story]
         self.assertNotIn(-1, places)

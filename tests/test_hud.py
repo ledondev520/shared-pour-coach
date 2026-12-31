@@ -14,13 +14,19 @@ from xml.etree import ElementTree
 from support import driver
 
 from scenarios import BEAN3, TEN, THREE, ZH
-from shared_pour_coach import net
+from shared_pour_coach import net, recipe as recipes
+from shared_pour_coach.engine.coach import CoachEngine, stage_line
+from shared_pour_coach.engine.fusion import POLICIES
+from shared_pour_coach.engine.jobs import ReplayJobs
+from shared_pour_coach.engine.review import Score, next_cup
 from shared_pour_coach.hal import display
 from shared_pour_coach.hal.camera import render_scene
 from shared_pour_coach.hal.display import (HEIGHT, WIDTH, FileDisplay, FramebufferDisplay, HudView, Label, layout, open_display, render, to_html, to_raster,
                                            to_svg)
 from shared_pour_coach.hal.pixels import Raster, read_ppm, text_width
-from shared_pour_coach.models import BeanCard, BedReport, Phase
+from shared_pour_coach.models import Action, BeanCard, BedReport, BrewObservation, Phase, TasteNote
+from shared_pour_coach.providers import minicpm_openai
+from shared_pour_coach.providers.offline import OfflineProvider, _reply
 
 LONG = BeanCard("一支名字特别特别长的埃塞俄比亚古吉罕贝拉日晒原生种竞标批次 <b>&", "埃塞俄比亚 古吉 罕贝拉 某某处理站", "厌氧日晒低温慢干", "2026-12-18",
                 freshness="黄金赏味峰 · 还能冲 12 杯，趁新鲜快点喝完", recipe=THREE)
@@ -78,6 +84,106 @@ class LayoutTest(unittest.TestCase):
     def test_the_brew_needs_a_plan(self):
         with self.assertRaises(ValueError):
             layout(HudView(Phase.BREWING))
+
+    def test_all_audited_cues_fit_within_16_chars_without_clipping(self):
+        cues: list[tuple[str, str]] = []
+
+        # 1. Static policy cues
+        for code, policy in POLICIES.items():
+            if policy.text:
+                cues.append((f"policy:{code}", policy.text))
+
+        # 2. Bean scan confirmations (typical, long name, and long temp_c)
+        for label_name, card, base in (
+                ("typical", BeanCard("古吉 罕贝拉", process="日晒", confidence=0.95), None),
+                ("long", replace(LONG, confidence=0.95), None),
+                ("long_temp", BeanCard("罕贝拉", process="日晒", confidence=0.95),
+                 BeanCard("罕贝拉", process="日晒", recipe=replace(TEN, temp_c="91-92.5°C/90"))),
+        ):
+            engine = CoachEngine(OfflineProvider(), ReplayJobs(), bean=base)
+            engine._enter(Phase.BEAN_SCAN, 0)
+            engine._scanned(card, 1000)
+            emitted = engine.tick(1000)
+            self.assertTrue(emitted, label_name)
+            cues.append((f"scan:{label_name}", emitted[0].text))
+
+        # 3. Dose lock cues (normal and unusual, small and large)
+        for label_name, base_recipe, dose_g in (
+                ("normal", THREE, 15.2),
+                ("large_normal", replace(THREE, dose_g=40.0, water_g=1000.0), 44.9),
+                ("unusual_low", THREE, 5.5),
+                ("unusual_high", THREE, 30.0),
+                ("unusual_max", replace(THREE, dose_g=15.0, water_g=375.0), 44.9),
+        ):
+            engine = CoachEngine(OfflineProvider(), ReplayJobs(), bean=BeanCard("豆", recipe=base_recipe))
+            engine.dose.dose_g = dose_g
+            engine._dose_locked(1000)
+            emitted = engine.tick(1000)
+            self.assertTrue(emitted, label_name)
+            cues.append((f"dose:{label_name}", emitted[0].text))
+
+        # 4. Stage lines and voice adjustment confirmations/refusals
+        for stage in TEN.stages + (replace(TEN.stages[-1], target_g=800.0, label="第 12 段"),):
+            cues.append((f"stage:{stage.label}", stage_line(stage)))
+        for action in (Action("set_water", 800.0), Action("set_stages", 12.0), Action("set_temp", 100.0), Action("set_dose", 44.9)):
+            engine = CoachEngine(OfflineProvider(), ReplayJobs(), bean=BEAN3)
+            engine._adjust(action, 1000)
+            emitted = engine.tick(1000)
+            self.assertTrue(emitted, action.name)
+            cues.append((f"adjust:{action.name}", emitted[0].text))
+        for args in (("set_water", 900), ("set_temp", 20), ("set_stages", 0), ("set_dose", 50),
+                     ("set_water", 120, 140), ("set_water", 120, 800), ("set_dose", 18, 50),
+                     ("set_water", 300, 240), ("set_stages", 1, 139)):
+            with self.assertRaises(ValueError) as caught:
+                recipes.adjust(THREE, *args)
+            cues.append((f"recipe_err:{args}", str(caught.exception)))
+        with self.assertRaises(ValueError) as caught:
+            recipes.adjust(TEN, "set_stages", 9, poured_g=260.0)
+        cues.append(("recipe_err:ten_stages", str(caught.exception)))
+
+        # 5. All review.next_cup combinations across taste, drift, bed, issues, and flow score
+        beds = (None, BedReport("flat", "low", "none"), BedReport("tilted", "low", "none"),
+                BedReport("crater", "low", "none"), BedReport("flat", "high", "clogged", "coarser"),
+                BedReport("tilted", "high", "clogged", "coarser"),
+                BedReport("flat", "low", "none", pour_fix="水柱放细，别只冲中心"),
+                BedReport("flat", "low", "none", pour_fix="绕圈走匀，粉床先拍平，注意不要挂壁"))
+        for verdict in ("", "sour_weak", "bitter_astringent", "balanced"):
+            taste = TasteNote(verdict) if verdict else None
+            for end_s in (110.0, 150.0, 190.0):
+                for bed in beds:
+                    for issues in (set(), {"wall_pour"}, {"channeling"}, {"bloom_dry"}):
+                        for flow_score in (5, 2):
+                            text = next_cup(THREE, end_s, bed, taste, issues, Score(5, flow_score, 5, ()))
+                            cues.append((f"next_cup:{verdict}:{end_s}:{bed and bed.flatness}:{sorted(issues)}:{flow_score}", text))
+
+        # 6. All offline voice reply branches
+        for slurry in (None, "high", "low", "ok"):
+            seen = BrewObservation(slurry=slurry, confidence=0.9) if slurry else None
+            cues.append((f"offline:level:{slurry}", _reply("液面高吗", seen, {})))
+        for bloom in ("", "active", "weak", "dry_patch"):
+            seen = BrewObservation(bloom=bloom, confidence=0.9) if bloom else None
+            cues.append((f"offline:bloom:{bloom}", _reply("鼓泡怎么样", seen, {})))
+        for flow in (0.0, 2.5, 4.5, 10.5):
+            cues.append((f"offline:flow:{flow}", _reply("水流快吗", None, {"flow_gps": flow})))
+        for state in ("pour", "rest", "hold", "drain"):
+            cues.append((f"offline:next:{state}", _reply("下一段什么时候", None, {"state": state, "wait_s": 120, "target_g": 800})))
+        cues.append(("offline:amount", _reply("注到多少克", None, {"target_g": 800, "weight_g": 100})))
+        cues.append(("offline:fallback", _reply("今天天气", None, {})))
+
+        # 7. Online _spoken fallback ceiling
+        for sample in (
+                "液面正常，照这个节奏继续稳稳注水，到点就停。",
+                "没听清。先停水，等液面降下去再继续注水。",
+                "这是一个没有任何标点符号的超级长句子用来测试硬上限",
+        ):
+            cues.append((f"spoken:{sample[:6]}", minicpm_openai._spoken(sample)))
+
+        for source, text in cues:
+            self.assertLessEqual(len(text), 16, (source, len(text), text))
+            banner_lines = [op.text for op in layout(HudView(Phase.BREWING, text, recipe=THREE))
+                            if isinstance(op, Label) and op.y >= display.BANNER_Y]
+            self.assertFalse(any(line.endswith("…") for line in banner_lines), (source, text, banner_lines))
+            self.assertEqual("".join(banner_lines), text, (source, text, banner_lines))
 
 
 class BackendsTest(unittest.TestCase):

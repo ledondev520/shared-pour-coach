@@ -104,7 +104,7 @@ class SkillToolsTest(Temporary):
 
     def test_ask_coach(self):
         box = self.box()
-        self.assertEqual(box.call("ask_coach", SECOND_POUR | {"question": "这段注到多少克？"}), {"answer": "注到 139 克，还差 57 克。"})
+        self.assertEqual(box.call("ask_coach", SECOND_POUR | {"question": "这段注到多少克？"}), {"answer": "注到139克，还差57克。"})
         self.assertEqual(box.call("ask_coach", {"question": "总水量改成二百二十克"}), {"action": "set_water", "value": 220.0})
         self.assertIn("液面正常", box.call("ask_coach", SECOND_POUR | {"question": "液面太高了吗？", "image_path": WALL})["answer"])
 

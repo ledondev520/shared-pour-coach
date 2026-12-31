@@ -54,7 +54,7 @@ def observation(text: str) -> BrewObservation:
 
 def bed_report(text: str) -> BedReport:
     raw = extract_json(text)
-    return BedReport(**_words(raw, BED), pour_fix=_line(raw.get("pour_fix"), 40), confidence=_unit(raw.get("confidence")))
+    return BedReport(**_words(raw, BED), pour_fix=_line(raw.get("pour_fix"), 14), confidence=_unit(raw.get("confidence")))
 
 
 def action(text: str) -> Action:

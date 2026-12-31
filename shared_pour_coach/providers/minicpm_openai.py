@@ -53,10 +53,10 @@ bloom：只在闷蒸时判断；active 是鼓泡明显，weak 是几乎不鼓泡
 channeling：粉床被冲出坑洞或明显水道。"""
 
 BED_PROMPT = """这是手冲结束后从斜上方拍的滤杯，里面是湿粉床。只根据画面判断，看不清就降低 confidence。只输出一个 JSON：
-{"flatness":"flat|tilted|crater","wall":"low|medium|high","fines":"none|some|clogged","grind":"finer|same|coarser","pour_fix":"下一杯注水怎么改，不超过20字","confidence":0到1}
+{"flatness":"flat|tilted|crater","wall":"low|medium|high","fines":"none|some|clogged","grind":"finer|same|coarser","pour_fix":"下一杯注水怎么改，不超过14字","confidence":0到1}
 wall：滤纸壁上挂粉多少。fines：细粉在表面糊成泥、积水不下写 clogged。grind：下一杯研磨该怎么调。"""
 
-ANSWER_PROMPT = """你是手冲咖啡的吧台教练，对方正双手冲煮，只能听。用一句口语中文回答，不超过 30 个字，先说现在该做什么。
+ANSWER_PROMPT = """你是手冲咖啡的吧台教练，对方正双手冲煮，只能听。用一句口语中文回答，不超过 16 个字，先说现在该做什么。
 依据画面和下面的秤读数；看不清或不知道就直说，不要编。"""
 
 LISTEN_PROMPT = ANSWER_PROMPT + """
@@ -178,7 +178,7 @@ class MiniCPMProvider(Provider):
                 self._failed(model, e.status)
                 question, why, lead = "现在最该做什么？", str(e).replace(self._key, "***"), "没听清。"
         content = ([_image(frame)] if frame else []) + [_text(f"{facts}\n问题：{question}")]
-        text = lead + _spoken(self._chat("vision", ANSWER_PROMPT, content, 120))
+        text = _spoken(lead + self._chat("vision", ANSWER_PROMPT, content, 120))
         return Answer(text, "" if lead else question, by=self.models["vision"], fallback=why)
 
     def route(self, text: str, context: dict) -> Action:
@@ -205,10 +205,18 @@ def _image(frame: FramePacket) -> dict:
     return {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{base64.b64encode(data).decode()}"}}
 
 
-def _spoken(text: str) -> str:
+def _spoken(text: str, limit: int = 16) -> str:
     """One short sentence for the ear, whatever the model wrote."""
     text = " ".join(text.replace("*", "").split())
-    return text if len(text) <= 60 else text[:60].rsplit("，", 1)[0] + "。"
+    if len(text) <= limit:
+        return text
+    end = max((i for i, ch in enumerate(text[:limit]) if ch in "。！？"), default=-1)
+    mid = max((i for i, ch in enumerate(text[:limit - 1]) if ch in "，；、,; "), default=-1)
+    if end > mid and end > 0:
+        return text[:end + 1]
+    if mid > 0:
+        return text[:mid].rstrip("，；、,; ") + "。"
+    return text[:limit - 1] + "。"
 
 
 def speech_from(lines: Iterable[bytes]) -> bytes:
