@@ -1350,14 +1350,14 @@
     "caught": [],
     "false_alarms": [],
     "stages_announced": 3,
-    "spoken_per_min": 2.4
+    "spoken_per_min": 2.8
    },
    "coach": {
     "said": [],
     "caught": [],
     "false_alarms": [],
     "stages_announced": 3,
-    "spoken_per_min": 2.8,
+    "spoken_per_min": 3.2,
     "checks": [
      {
       "skill": "decision",

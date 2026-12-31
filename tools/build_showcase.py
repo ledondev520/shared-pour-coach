@@ -483,9 +483,9 @@ def benchmark_parts(result: dict) -> dict[str, str]:
     )
     return {
         "result": table(("指标", *SYSTEMS.values()), [tuple(map(escape, row)) for row in rows(result)], "result"),
-        "gate": f"{gate['frames']} 帧画面里只送出 {gate['calls']} 帧，占 {gate['share']:.0%}。8 项功能检查合计通过 "
+        "gate": f"{gate['frames']} 帧画面里只送出 {gate['calls']} 帧，占 {gate['share']:.0%}。{len(skills_map)} 项功能检查合计通过 "
                 f"{sum(v['passed'] for v in skills_map.values())}/{sum(v['total'] for v in skills_map.values())} 项：",
-        "skills": f'<ul class="skills" aria-label="8 项功能检查分项结果">{skill_cards}</ul>',
+        "skills": f'<ul class="skills" aria-label="{len(skills_map)} 项功能检查分项结果">{skill_cards}</ul>',
         "faults": "<ul>" + "".join(f"<li>{escape(line)}</li>" for line in missed) + "</ul>",
         "total": str(result["scenario_count"]),
         "group_options": "\n".join(group_options),

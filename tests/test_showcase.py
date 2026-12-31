@@ -141,10 +141,10 @@ class ShowcaseTest(unittest.TestCase):
             self.assertIn(phrase, self.text)
 
     def test_benchmark_skills_and_filters_are_rendered(self):
-        for skill in ("advice", "answer", "bed", "command", "decision", "fallback", "ocr", "taste"):
+        for skill in ("advice", "answer", "bed", "command", "decision", "fallback", "ocr", "review", "taste"):
             self.assertIn(f"<code>{skill}</code>", self.text)
         rows = [a for tag, a in self.page.seen if tag == "tr" and "data-group" in a]
-        self.assertEqual(len(rows), 42)
+        self.assertEqual(len(rows), 57)
         for attrs in rows:
             self.assertIn("data-sensor", attrs)
             self.assertIn("data-fault", attrs)

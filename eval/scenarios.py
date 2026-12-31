@@ -230,7 +230,7 @@ def all_scenarios() -> list[Scenario]:
               checks=(("decision", "dose.g", 18.0), ("decision", "recipe.water_g", 288.0), ("decision", "cue:dose", "粉 18 克，水 288 克")),
               dose_g=18.0),
         three("dose_unusual", "scale", "粉量偏离配方，口头确认", pours(scaled_8),
-              checks=(("decision", "dose.g", 8.0), ("decision", "cue:dose", "确认一下")),
+              checks=(("decision", "dose.g", 8.0), ("decision", "cue:dose", "确认：")),
               dose_g=8.0),
         three("rinse_rollback", "scale", "冲滤纸超过 55 克，撤销误锁粉量",
               checks=(("decision", "dose.source", "recipe"), ("decision", "dose.g", (14.8, 15.2))),
