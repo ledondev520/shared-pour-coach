@@ -61,8 +61,9 @@ RULES = {
 }
 MISTAKES = {"flow_fast": "流速过快", "overpour": "注多了", "late": "注晚了", "scale_lost": "秤断开", "wall_pour": "水流冲到滤纸", "slurry_high": "液面太高",
             "channeling": "粉床冲出坑", "bloom_dry": "有干粉", "bloom_weak": "鼓泡弱"}
+IMAGE_ROLES = ("ocr", "vision", "omni", "bed")
 SKILLS = {"advice": "下一杯建议", "answer": "画面问答", "bed": "粉床观察", "command": "语音指令",
-          "decision": "推迟决策", "fallback": "异常兜底", "ocr": "豆袋识别", "taste": "口感收集"}
+          "decision": "推迟决策", "fallback": "异常兜底", "ocr": "豆袋识别", "review": "复盘评分", "taste": "口感收集"}
 GROUPS = {"normal": "常规冲煮", "flow": "流速与注水", "wall": "冲壁与高液面", "hard": "困难视觉",
           "bloom": "闷蒸状态", "view": "遮挡与故障", "scale": "秤异常", "label": "豆袋识别",
           "bed": "粉床复盘", "voice": "语音交互"}
@@ -247,7 +248,7 @@ class Cup:
         if cue.code == "result":
             b_res = next((c for c, _ in self.baseline_moments if c.code == "result"), None)
             earlier = f"早在 {b_res.t_ms / 1000:.1f} 秒给出结论：" if b_res else "最终结论："
-            return "分歧", True, f"{earlier}“{base['next_cup']}”（未发现冲壁与口感偏酸，仅按 221 克 vs {b_water:.1f} 克扣分）。"
+            return "分歧", True, f"{earlier}“{base['next_cup']}”（未发现冲壁与口感偏酸，仅按 {base['brew']['water_g']:.1f} 克 vs {b_water:.1f} 克扣分）。"
         return "分歧", True, "无动作：该提示依赖画面或语音。"
 
     def baseline_summary(self) -> str:
@@ -283,7 +284,7 @@ class Cup:
                     ("模拟延迟", f"{call['latency_ms']} ms（离线模拟值）"),
                     ("真机上由", f"<code>{MODELS[call['role']]}</code> 判断，这里由规则代答"),
                 ]
-            image = self.picture(call["t_ms"]) if call and call["role"] in ("ocr", "vision", "omni", "bed") else ""
+            image = self.picture(call["t_ms"]) if call and call["role"] in IMAGE_ROLES else ""
             listed = "".join(f"<dt>{name}</dt><dd>{text if '<code>' in text else escape(text)}</dd>" for name, text in facts)
             badge, diverged, detail = self.baseline_diff_for(cue)
             diff_box = (f'<div class="baseline-diff base-only{" diverged" if diverged else ""}">'
@@ -539,7 +540,7 @@ def build() -> dict[Path, str]:
             "text": cue.text,
             "rule": RULES[cue.code][1],
             "model": MODELS[call["role"]] if call else "",
-            "hasImage": bool(call and call["role"] in ("vision", "omni", "bed")),
+            "hasImage": bool(call and call["role"] in IMAGE_ROLES),
             "alert": cue.level != "info",
         })
     data = {"width": WIDTH, "left": LEFT, "right": RIGHT, "span": SPAN_S, "opened": opened,

@@ -107,6 +107,12 @@ class ShowcaseTest(unittest.TestCase):
             self.assertIn(f"<code>{reason}</code>", panel)
             self.assertIn("950 ms（离线模拟值）", panel)
 
+        data = json.loads(re.search(r'id="data">(.*?)</script>', self.text)[1])
+        for idx, info in enumerate(data["moments"]):
+            self.assertEqual(info["hasImage"], "<img " in panels[str(idx)], f"moment {idx} hasImage mismatch")
+        for code in ("scan_retry", "bean"):
+            self.assertTrue(data["moments"][cup.number(code)]["hasImage"])
+
     def test_audit_tables_include_all_model_calls_and_telemetry_summary(self):
         telemetry = re.search(r'<dl class="telemetry">(.*?)</dl>', self.text, re.S)[1]
         for expected in ("共 275 帧", "送出 36 帧", "拦截 239 帧", "busy: 36", "unchanged: 203", "drain:limit: 1", "wall_pour:cooldown: 1", "共 45 次"):
@@ -140,6 +146,10 @@ class ShowcaseTest(unittest.TestCase):
         self.assertEqual(len(data["baseline_cues"]), 8)
         for phrase in ("90°C", "92°C", "243.2 g", "220 g", "9.4 秒", "90000 ms", "这杯很稳，照着再来一次", "下杯研磨细半格，水流收在中心"):
             self.assertIn(phrase, self.text)
+        cup = build_showcase.Cup()
+        base_water = f"{cup.baseline_audit['brew']['water_g']:.1f} 克"
+        self.assertIn(f"仅按 {base_water} vs {cup.baseline_audit['recipe']['water_g']:.1f} 克扣分", self.text)
+        self.assertNotIn("仅按 221 克", self.text)
 
     def test_the_competition_matrix_points_at_evidence(self):
         matrix = re.search(r'<section id="s2">(.*?)</section>', self.text, re.S)[1]
@@ -167,8 +177,12 @@ class ShowcaseTest(unittest.TestCase):
             self.assertIn(build_showcase._unpacked(svg.strip().removesuffix("</svg>")), build_showcase._unpacked(gallery))
 
     def test_benchmark_skills_and_filters_are_rendered(self):
+        result = json.loads(build_showcase.RESULT.read_text(encoding="utf-8"))
+        benchmark_skills = set(result["summary"]["coach"]["skills"])
+        self.assertLessEqual(benchmark_skills, set(build_showcase.SKILLS))
         for skill in ("advice", "answer", "bed", "command", "decision", "fallback", "ocr", "review", "taste"):
-            self.assertIn(f"<code>{skill}</code>", self.text)
+            self.assertIn(f"{build_showcase.SKILLS[skill]} <code>{skill}</code>", self.text)
+        self.assertNotIn("review <code>review</code>", self.text)
         rows = [a for tag, a in self.page.seen if tag == "tr" and "data-group" in a]
         self.assertEqual(len(rows), 57)
         for attrs in rows:
