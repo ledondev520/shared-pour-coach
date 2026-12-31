@@ -72,8 +72,8 @@
      "total": 10
     },
     "decision": {
-     "passed": 16,
-     "total": 16
+     "passed": 18,
+     "total": 18
     },
     "fallback": {
      "passed": 10,
@@ -1407,6 +1407,16 @@
      {
       "skill": "decision",
       "what": "dose.g",
+      "ok": true
+     },
+     {
+      "skill": "decision",
+      "what": "recipe.dose_g",
+      "ok": true
+     },
+     {
+      "skill": "decision",
+      "what": "recipe.water_g",
       "ok": true
      }
     ],

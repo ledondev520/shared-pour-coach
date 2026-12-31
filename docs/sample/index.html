@@ -1324,8 +1324,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <tr><th scope="row">每分钟说话次数，中位 / 最高</th><td>2.8 / 5.3</td><td>3.6 / 5.3</td></tr>
 </tbody></table>
   </div>
-  <p style="margin-top: 16px">15522 帧画面里只送出 1728 帧，占 11%。9 项功能检查合计通过 80/80 项：</p>
-<ul class="skills" aria-label="9 项功能检查分项结果"><li><span class="skill-name">下一杯建议 <code>advice</code></span><strong class="skill-score">11/11</strong></li><li><span class="skill-name">画面问答 <code>answer</code></span><strong class="skill-score">2/2</strong></li><li><span class="skill-name">粉床观察 <code>bed</code></span><strong class="skill-score">5/5</strong></li><li><span class="skill-name">语音指令 <code>command</code></span><strong class="skill-score">10/10</strong></li><li><span class="skill-name">推迟决策 <code>decision</code></span><strong class="skill-score">16/16</strong></li><li><span class="skill-name">异常兜底 <code>fallback</code></span><strong class="skill-score">10/10</strong></li><li><span class="skill-name">豆袋识别 <code>ocr</code></span><strong class="skill-score">21/21</strong></li><li><span class="skill-name">复盘评分 <code>review</code></span><strong class="skill-score">1/1</strong></li><li><span class="skill-name">口感收集 <code>taste</code></span><strong class="skill-score">4/4</strong></li></ul>
+  <p style="margin-top: 16px">15522 帧画面里只送出 1728 帧，占 11%。9 项功能检查合计通过 82/82 项：</p>
+<ul class="skills" aria-label="9 项功能检查分项结果"><li><span class="skill-name">下一杯建议 <code>advice</code></span><strong class="skill-score">11/11</strong></li><li><span class="skill-name">画面问答 <code>answer</code></span><strong class="skill-score">2/2</strong></li><li><span class="skill-name">粉床观察 <code>bed</code></span><strong class="skill-score">5/5</strong></li><li><span class="skill-name">语音指令 <code>command</code></span><strong class="skill-score">10/10</strong></li><li><span class="skill-name">推迟决策 <code>decision</code></span><strong class="skill-score">18/18</strong></li><li><span class="skill-name">异常兜底 <code>fallback</code></span><strong class="skill-score">10/10</strong></li><li><span class="skill-name">豆袋识别 <code>ocr</code></span><strong class="skill-score">21/21</strong></li><li><span class="skill-name">复盘评分 <code>review</code></span><strong class="skill-score">1/1</strong></li><li><span class="skill-name">口感收集 <code>taste</code></span><strong class="skill-score">4/4</strong></li></ul>
   <h3 id="faults">没做到的</h3>
 <ul><li>浓雾里冲壁：看不清就不该硬说（多模态教练）：没指出水流冲到滤纸</li><li>坑很浅（多模态教练）：没指出粉床冲出坑</li></ul>
   <h3>57 个合成场景逐个看</h3>
@@ -1396,7 +1396,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <tr data-group="scale" data-sensor="none" data-fault="0"><th scope="row">点开始进入称粉，再称粉冲煮</th><td><span class="badge group-scale">秤异常 <code>scale</code></span></td><td class="num">32 / 299</td><td>没测</td><td>功能检查 2/2</td></tr>
 <tr data-group="scale" data-sensor="none" data-fault="0"><th scope="row">称粉 18 克，按比例换算水量</th><td><span class="badge group-scale">秤异常 <code>scale</code></span></td><td class="num">35 / 299</td><td>没测</td><td>功能检查 3/3</td></tr>
 <tr data-group="scale" data-sensor="none" data-fault="0"><th scope="row">粉量偏离配方，口头确认</th><td><span class="badge group-scale">秤异常 <code>scale</code></span></td><td class="num">28 / 299</td><td>没测</td><td>功能检查 2/2</td></tr>
-<tr data-group="scale" data-sensor="none" data-fault="0"><th scope="row">冲滤纸超过 55 克，撤销误锁粉量</th><td><span class="badge group-scale">秤异常 <code>scale</code></span></td><td class="num">32 / 299</td><td>没测</td><td>功能检查 2/2</td></tr>
+<tr data-group="scale" data-sensor="none" data-fault="0"><th scope="row">冲滤纸超过 55 克，撤销误锁粉量</th><td><span class="badge group-scale">秤异常 <code>scale</code></span></td><td class="num">32 / 299</td><td>没测</td><td>功能检查 4/4</td></tr>
 <tr data-group="scale" data-sensor="none" data-fault="0"><th scope="row">滴完提起滤杯，自动结束</th><td><span class="badge group-scale">秤异常 <code>scale</code></span></td><td class="num">31 / 272</td><td>没测</td><td>功能检查 2/2</td></tr>
 <tr data-group="scale" data-sensor="none" data-fault="0"><th scope="row">误触计时 3 秒停表，保留粉量重来</th><td><span class="badge group-scale">秤异常 <code>scale</code></span></td><td class="num">36 / 299</td><td>没测</td><td>功能检查 3/3</td></tr>
 <tr data-group="scale" data-sensor="none" data-fault="0"><th scope="row">冲到一半取消，保留审计记录</th><td><span class="badge group-scale">秤异常 <code>scale</code></span></td><td class="num">10 / 89</td><td>没测</td><td>功能检查 2/2</td></tr>
@@ -1442,7 +1442,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <caption>正式评审的四个维度</caption>
 <thead><tr><th scope="col">评审条目</th><th scope="col">这里怎么做</th><th scope="col">点开看</th><th scope="col">证明到哪一步</th></tr></thead><tbody>
 <tr><th scope="row">模型相关性</th><td>6 个模型各管一件事，从认豆袋到开口说话。</td><td><a href="#models">哪一步用哪个模型</a></td><td><span class="proof">离线可查</span> 实机上换成真实模型</td></tr>
-<tr><th scope="row">案例成熟度与质量</th><td>57 个合成场景，功能检查 80/80，26 次纠错里误报 0 次。</td><td><a href="#benchmark">和只有秤的教练比</a> · <a href="#faults">没做到的</a></td><td><span class="proof">离线可查</span> 不是识别准确率</td></tr>
+<tr><th scope="row">案例成熟度与质量</th><td>57 个合成场景，功能检查 82/82，26 次纠错里误报 0 次。</td><td><a href="#benchmark">和只有秤的教练比</a> · <a href="#faults">没做到的</a></td><td><span class="proof">离线可查</span> 不是识别准确率</td></tr>
 <tr><th scope="row">传播价值</th><td>这一页打开就能点。装了 Python，还能在本机网页里自己冲一杯。</td><td><a href="#cup">点一杯看看</a> · <a href="#check">打开网页沙盒</a></td><td><span class="proof todo">还要真机</span> 实机视频还没拍</td></tr>
 <tr><th scope="row">案例创新性</th><td>275 帧画面只送出 36 帧，该看的时候才看。上一杯的口感和粉床，会改下一杯的开场。</td><td><a href="#curves">什么时候看画面</a> · <a href="#again">跨杯记忆</a></td><td><span class="proof">离线可查</span> 两杯都是回放</td></tr>
 </tbody></table>

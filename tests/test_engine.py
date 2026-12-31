@@ -3,11 +3,13 @@ import unittest
 
 import support  # noqa: F401 - sets the import path
 
-from scenarios import TEN, THREE
+from scenarios import BEAN3, TEN, THREE
 from shared_pour_coach.engine.brew import BrewTracker
-from shared_pour_coach.engine.dose import DoseLock
+from shared_pour_coach.engine.coach import CoachEngine
+from shared_pour_coach.engine.dose import TTL_MS, DoseLock
 from shared_pour_coach.engine.fusion import POLICIES, CoachFusionGuard
 from shared_pour_coach.engine.gate import MAX_CALLS, FrameGate
+from shared_pour_coach.engine.jobs import ReplayJobs
 from shared_pour_coach.engine.review import next_cup, pours, score
 from shared_pour_coach.models import BedReport, BrewObservation, FramePacket, Recipe, ScaleFrame, Stage, TasteNote
 
@@ -71,6 +73,20 @@ class DoseLockTest(unittest.TestCase):
         lock = DoseLock()
         self.feed(lock, (0, 1))
         self.assertFalse(any(lock.feed(weight(15, timer_ms=1000 + i), 1000 + i * 100) for i in range(50)))
+
+    def test_engine_recipe_stays_in_sync_on_rinse_rollback_and_expiry(self):
+        engine = CoachEngine(None, ReplayJobs(), bean=BEAN3)
+        t = 0
+        for grams, seconds in ((0, 1), (15, 2), (0, 1), (30, 2), (80, 1), (0, 1)):
+            for _ in range(round(seconds * 10)):
+                engine.on_scale(weight(grams), t)
+                t += 100
+        self.assertEqual((engine.dose.dose_g, engine.dose.source), (15.0, "scale"))
+        self.assertEqual((engine.recipe.dose_g, engine.recipe.water_g), (15.0, 240.0))
+
+        engine.on_scale(weight(0), t + TTL_MS + 1000)
+        self.assertIsNone(engine.dose.dose_g)
+        self.assertEqual((engine.recipe.dose_g, engine.recipe.water_g), (15.0, 240.0))
 
 
 class BrewTrackerTest(unittest.TestCase):
