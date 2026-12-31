@@ -84,31 +84,41 @@ def load_settings(path: Path = SETTINGS) -> None:
         os.environ.setdefault(name, value)
 
 
-def _requested_mic(extra: list[str]) -> str | None:
-    mic: str | None = None
+def _requested_option(extra: list[str], flag: str) -> str | None:
+    value: str | None = None
+    prefix = f"{flag}="
     i = 0
     while i < len(extra):
         token = extra[i]
-        if token == "--mic" and i + 1 < len(extra):
-            mic = extra[i + 1]
+        if token == "--":
+            break
+        if token == flag and i + 1 < len(extra):
+            value = extra[i + 1]
             i += 2
             continue
-        if token.startswith("--mic="):
-            mic = token.split("=", 1)[1]
+        if token.startswith(prefix):
+            value = token.split("=", 1)[1]
         i += 1
-    return mic
+    return value
 
 
 def arguments() -> list[str]:
     has_key = bool(os.environ.get("MAP_API_KEY"))
-    models = ["--provider", "map", "--camera", "maix", "--mic", "touch"] if has_key else ["--provider", "none", "--camera", "none"]
     try:
         extra = shlex.split(os.environ.get("SHARED_POUR_ARGS", ""))
     except ValueError as e:
         raise ValueError(f"SHARED_POUR_ARGS 解析失败: {e}") from None
-    mic = _requested_mic(extra)
+    mic = _requested_option(extra, "--mic")
     if mic not in (None, "none") and not has_key:
         raise ValueError("启用 --mic 需要先在 /root/shared_pour_coach.env 中配置 MAP_API_KEY")
+    provider = _requested_option(extra, "--provider")
+    effective_provider = provider if provider is not None else ("map" if has_key else "none")
+    if has_key:
+        models = ["--provider", "map", "--camera", "maix"]
+        if effective_provider == "map":
+            models.extend(["--mic", "touch"])
+    else:
+        models = ["--provider", "none", "--camera", "none"]
     return ["live", "--scale", "ble", *models, *extra]
 
 
