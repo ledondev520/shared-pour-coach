@@ -351,7 +351,7 @@ python3 skill/cli.py fetch_bar_status
 | `MAP_API_KEY` | 空 | 个人 MAP Key，只从环境变量读，不进日志和审计 |
 | `SHARED_POUR_MAP_BASE_URL` | `https://api.modelbest.cn` | 换成别的 OpenAI 兼容服务，例如自己的 vLLM |
 
-withkeya.com 的写入接口不需要登录，所以防误写只能靠本机这两道开关。没有打开时，本来要发的内容记在 `runs/outbox.jsonl`。有两样东西从来不发：已有笔记的 `notes`（服务器会覆盖别人写的字）和评论（会触发付费的 AI 回复）。
+为了防止开发与测试误写入线上吧台笔记，笔记同步默认关闭，必须同时打开本机这两道开关才会发送。没有打开时，本来要发的内容只记在本机 `runs/outbox.jsonl`。同时程序绝不覆写已有笔记的 `notes`，也不自动发送评论。
 
 网页控制台没有登录，默认只听 127.0.0.1，并且拒绝别的网站借浏览器发来的操作。它不能去皮、停表，也不能打开上面的开关。`serve-web --host` 换成别的地址之后，同一个网络里的人都能看、能点。
 

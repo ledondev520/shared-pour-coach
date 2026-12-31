@@ -1,11 +1,10 @@
 """Hand a finished cup to the shared-pour notebook. Without two separate switches it only writes down what it would send.
 
-The live notebook accepts anonymous writes, so nothing on the server would stop an accident; the guard has to
-be here. A request leaves this machine only if the caller passes `dry_run=False` AND the environment says
+To prevent accidental writes to the live notebook during development or replay, the guard stays strictly local:
+a request leaves this machine only if the caller passes `dry_run=False` AND the environment says
 SHARED_POUR_SYNC_WRITE=1.
 
-Never sent: `notes` of an existing brew (the server overwrites what somebody typed there) and comments (each
-one starts a paid AI reply).
+Never sent: `notes` of an existing brew (avoid overwriting barista notes) and comments (left to human baristas).
 """
 from __future__ import annotations
 
