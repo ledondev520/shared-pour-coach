@@ -104,7 +104,7 @@ def stdlib_measure(text: str, size: int, bold: bool = False) -> int:
     """Unifont width with exact CJK advances and a conservative margin for wide/uppercase Latin."""
     if not text:
         return 0
-    extra = sum(6 if c in _WIDE_LATIN else 3 if c in _UPPER_LATIN else 0 for c in text)
+    extra = sum(6 if c in _WIDE_LATIN else 4 if c in _UPPER_LATIN else 0 for c in text)
     return text_width(text, size) + (extra * size + 15) // 16 + (2 * _stroke_width(size, True) if bold else 0)
 
 
