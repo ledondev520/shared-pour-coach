@@ -72,6 +72,14 @@ class ShowcaseTest(unittest.TestCase):
         shown = [a["data-moment"] for _, a in self.page.seen if "data-moment" in a and "hidden" not in a]
         self.assertEqual(shown, [a["data-show"] for _, a in self.page.seen if a.get("aria-pressed") == "true"] * 2)
         ids = {a["id"]: (tag, a) for tag, a in self.page.seen if "id" in a}
+        self.assertEqual(ids["cup"][0], "section")
+        self.assertEqual(ids["hud"][0], "figure")
+        self.assertIn("screen", ids["hud"][1].get("class", "").split())
+        jump_links = [a for tag, a in self.page.seen if tag == "a" and "data-show" in a]
+        self.assertGreater(len(jump_links), 0)
+        for link in jump_links:
+            self.assertEqual(link.get("href"), "#hud")
+        self.assertIn('<a href="#hud">回到上方屏幕 ↑</a>', self.text)
         for control_id in ("prev-moment", "next-moment", "why-toggle"):
             self.assertEqual(ids[control_id][0], "button")
         self.assertIn("step-pos", ids)

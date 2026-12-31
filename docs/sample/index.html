@@ -45,7 +45,7 @@ nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-weight: 600; }
 .diff-table th, .diff-table td { padding: 6px 14px 6px 0; }
 .diff-table td:last-child { white-space: nowrap; }
 body.hide-baseline .base-only { display: none !important; }
-.screen { grid-area: screen; align-self: start; margin: 0; }
+.screen { grid-area: screen; align-self: start; margin: 0; scroll-margin-top: 12px; }
 .screen svg { display: block; width: 100%; height: auto; border: 10px solid var(--ink); border-radius: 18px; background: var(--ink); }
 .screen figcaption { padding: 8px 4px 0; font-size: 14px; color: var(--muted); }
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
@@ -169,7 +169,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 
 @media (max-width: 860px) {
   #cup { display: flex; flex-direction: column; }
-  .screen { position: sticky; top: 0; z-index: 2; align-self: stretch; margin: 0 -8px; padding: 8px; background: var(--paper); border-bottom: 1px solid var(--line); }
+  .screen { position: sticky; top: 0; z-index: 2; align-self: stretch; max-height: 65vh; overflow-y: auto; margin: 0 -8px; padding: 8px; background: var(--paper); border-bottom: 1px solid var(--line); }
   .screen svg { width: min(100%, 44vh); margin: 0 auto; border-width: 6px; border-radius: 12px; }  /* leaves room for the list on a phone held sideways */
   .screen figcaption { display: none; }
   .stepper { margin-top: 6px; }
@@ -181,17 +181,17 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
   #m-rule { margin: 0; font-weight: 600; color: var(--ink); max-width: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #m-meta { margin: 2px 0 0; font-size: 12px; color: var(--muted); max-width: none; }
   #why-toggle { flex: 0 0 auto; min-height: 28px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--green); font: 12px/1.3 var(--sans); font-weight: 600; cursor: pointer; }
-  #mobile-why-detail { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); max-height: 34vh; overflow-y: auto; font-size: 13px; }
+  #mobile-why-detail { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); max-height: 22vh; overflow-y: auto; font-size: 13px; }
   #mobile-why-detail img { display: block; width: 120px; margin-bottom: 6px; border-radius: 6px; }
   #mobile-why-detail p { margin: 0 0 6px; font-weight: 600; max-width: none; }
   #mobile-why-detail dl { font-size: 13px; gap: 2px 10px; }
-  .why img { grid-row: 1; width: 132px; }
-  .why > div > dl { grid-column: 1 / -1; }
+  .why { display: none; }
   .numbers { grid-template-columns: 1fr; }
   .skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter-count { margin-left: 0; width: 100%; }
 }
 @media (max-width: 860px) and (max-height: 500px) {
+  .screen { position: static; max-height: none; }
   .screen svg { width: min(100%, 32vh); }
 }
 </style>
@@ -215,14 +215,14 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <div class="card baseline-summary base-only"><h3>同一杯回放对照：多模态教练 vs 仅秤基线（provider=None）</h3><div class="scroll"><table class="diff-table">
 <thead><tr><th scope="col">关键差异</th><th scope="col">多模态教练</th><th scope="col">仅秤基线</th><th scope="col">定位</th></tr></thead><tbody>
 <tr><th scope="row">总提示数</th><td>19 句</td><td>8 句</td><td>多出扫豆袋、画面纠错、语音交互与复盘</td></tr>
-<tr><th scope="row">豆袋与水温</th><td>古吉 罕贝拉（日晒），90°C</td><td>未扫豆袋，默认 92°C</td><td><a href="#cup" data-show="2">看扫豆袋</a></td></tr>
-<tr><th scope="row">目标水量</th><td>220 g（语音修改）</td><td>243.2 g（未响应语音）</td><td><a href="#cup" data-show="10">看改水量</a></td></tr>
-<tr><th scope="row">冲壁检测</th><td>0:38 指出水流冲壁</td><td>漏报（无提示）</td><td><a href="#cup" data-show="8">看冲壁</a></td></tr>
-<tr><th scope="row">第 3 段推迟</th><td>推迟 9.4 秒（液面还高）</td><td>0.0 秒（1:13 / 90000 ms 直接催注）</td><td><a href="#cup" data-show="11">看推迟</a></td></tr>
-<tr><th scope="row">滴干判断</th><td>2:10 识别滴完</td><td>未检测</td><td><a href="#cup" data-show="15">看滴干</a></td></tr>
-<tr><th scope="row">下一杯建议</th><td>下杯研磨细半格，水流收在中心</td><td>这杯很稳，照着再来一次</td><td><a href="#cup" data-show="18">看建议</a></td></tr>
+<tr><th scope="row">豆袋与水温</th><td>古吉 罕贝拉（日晒），90°C</td><td>未扫豆袋，默认 92°C</td><td><a href="#hud" data-show="2">看扫豆袋</a></td></tr>
+<tr><th scope="row">目标水量</th><td>220 g（语音修改）</td><td>243.2 g（未响应语音）</td><td><a href="#hud" data-show="10">看改水量</a></td></tr>
+<tr><th scope="row">冲壁检测</th><td>0:38 指出水流冲壁</td><td>漏报（无提示）</td><td><a href="#hud" data-show="8">看冲壁</a></td></tr>
+<tr><th scope="row">第 3 段推迟</th><td>推迟 9.4 秒（液面还高）</td><td>0.0 秒（1:13 / 90000 ms 直接催注）</td><td><a href="#hud" data-show="11">看推迟</a></td></tr>
+<tr><th scope="row">滴干判断</th><td>2:10 识别滴完</td><td>未检测</td><td><a href="#hud" data-show="15">看滴干</a></td></tr>
+<tr><th scope="row">下一杯建议</th><td>下杯研磨细半格，水流收在中心</td><td>这杯很稳，照着再来一次</td><td><a href="#hud" data-show="18">看建议</a></td></tr>
 </tbody></table></div></div>
-  <figure class="screen">
+  <figure class="screen" id="hud">
 <div role="img" aria-label="屏幕：把豆袋正面放进框里" data-moment="0" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">扫豆袋</text>
@@ -965,7 +965,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
         <p class="cap-rule" id="cap-rule"></p>
         <p class="cap-meta" id="cap-meta"></p>
       </div>
-      <a href="#cup">回到上方屏幕 ↑</a>
+      <a href="#hud">回到上方屏幕 ↑</a>
     </div>
     <div class="scroll"><div class="plot">
 <svg id="plot" viewBox="0 0 960 546" tabindex="0" role="slider" aria-label="冲煮时间，用左右方向键移动" aria-valuemin="0" aria-valuemax="137.1" aria-valuenow="0" aria-valuetext="0:00">
@@ -1293,14 +1293,14 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
   <div class="scroll">
 <table class="models">
 <thead><tr><th scope="col">要做的事</th><th scope="col">真机上的模型</th><th scope="col">它拿到什么，看出什么</th><th scope="col">因此改变了什么</th><th scope="col">那一刻</th></tr></thead><tbody>
-<tr><th scope="row">认豆袋</th><td><code>MiniCPM-OCR-1.0</code></td><td>前两张太糊，第三张认出古吉 罕贝拉，日晒</td><td>不用手填豆子，水温按日晒豆改成 90 度</td><td><a href="#cup" data-show="2">看 扫豆袋</a></td></tr>
-<tr><th scope="row">冲煮中看水流</th><td><code>MiniCPM-V-4.7-1B</code></td><td>275 帧里只送出 36 帧，连续两张看到水流冲到滤纸</td><td>提醒收回中心，稳流扣一分</td><td><a href="#cup" data-show="8">看 0:38</a></td></tr>
-<tr><th scope="row">冲煮中看液面</th><td><code>MiniCPM-V-4.7-1B</code></td><td>该注第 3 段时，液面还高</td><td>第 3 段推迟 9.4 秒</td><td><a href="#cup" data-show="11">看 1:13</a></td></tr>
-<tr><th scope="row">判断滴完没有</th><td><code>MiniCPM-V-4.7-1B</code></td><td>连续两张液面很低</td><td>总时长按 2:10 算，不等人按停</td><td><a href="#cup" data-show="15">看 2:11</a></td></tr>
-<tr><th scope="row">回答提问</th><td><code>minicpm-o5-realtime</code></td><td>“鼓泡正常吗？”，加上当时的画面</td><td>鼓泡很足，豆子新鲜。</td><td><a href="#cup" data-show="6">看 0:14</a></td></tr>
-<tr><th scope="row">听懂要求</th><td><code>MiniCPM5-2B</code></td><td>“总水量改成二百二十克”</td><td>总水量从 243 克改成 220 克</td><td><a href="#cup" data-show="10">看 1:01</a></td></tr>
-<tr><th scope="row">冲完看粉床</th><td><code>MiniCPM-V-4.7-35B-A3B</code></td><td>粉床偏斜 · 挂壁少 · 细粉正常</td><td>收尾扣一分</td><td><a href="#cup" data-show="17">看 复盘</a></td></tr>
-<tr><th scope="row">整理口感</th><td><code>MiniCPM5-2B</code></td><td>“有点酸，水感比较重”</td><td>下杯研磨细半格，水流收在中心</td><td><a href="#cup" data-show="18">看 复盘</a></td></tr>
+<tr><th scope="row">认豆袋</th><td><code>MiniCPM-OCR-1.0</code></td><td>前两张太糊，第三张认出古吉 罕贝拉，日晒</td><td>不用手填豆子，水温按日晒豆改成 90 度</td><td><a href="#hud" data-show="2">看 扫豆袋</a></td></tr>
+<tr><th scope="row">冲煮中看水流</th><td><code>MiniCPM-V-4.7-1B</code></td><td>275 帧里只送出 36 帧，连续两张看到水流冲到滤纸</td><td>提醒收回中心，稳流扣一分</td><td><a href="#hud" data-show="8">看 0:38</a></td></tr>
+<tr><th scope="row">冲煮中看液面</th><td><code>MiniCPM-V-4.7-1B</code></td><td>该注第 3 段时，液面还高</td><td>第 3 段推迟 9.4 秒</td><td><a href="#hud" data-show="11">看 1:13</a></td></tr>
+<tr><th scope="row">判断滴完没有</th><td><code>MiniCPM-V-4.7-1B</code></td><td>连续两张液面很低</td><td>总时长按 2:10 算，不等人按停</td><td><a href="#hud" data-show="15">看 2:11</a></td></tr>
+<tr><th scope="row">回答提问</th><td><code>minicpm-o5-realtime</code></td><td>“鼓泡正常吗？”，加上当时的画面</td><td>鼓泡很足，豆子新鲜。</td><td><a href="#hud" data-show="6">看 0:14</a></td></tr>
+<tr><th scope="row">听懂要求</th><td><code>MiniCPM5-2B</code></td><td>“总水量改成二百二十克”</td><td>总水量从 243 克改成 220 克</td><td><a href="#hud" data-show="10">看 1:01</a></td></tr>
+<tr><th scope="row">冲完看粉床</th><td><code>MiniCPM-V-4.7-35B-A3B</code></td><td>粉床偏斜 · 挂壁少 · 细粉正常</td><td>收尾扣一分</td><td><a href="#hud" data-show="17">看 复盘</a></td></tr>
+<tr><th scope="row">整理口感</th><td><code>MiniCPM5-2B</code></td><td>“有点酸，水感比较重”</td><td>下杯研磨细半格，水流收在中心</td><td><a href="#hud" data-show="18">看 复盘</a></td></tr>
 <tr><th scope="row">说话</th><td><code>VoxCPM2</code></td><td>24 句固定提示，加上每一段的播报</td><td>提前合成好存在本机，冲煮时不等网络</td><td></td></tr>
 </tbody></table>
   </div>
@@ -1429,8 +1429,8 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <caption>基础验收</caption>
 <thead><tr><th scope="col">评审条目</th><th scope="col">这里怎么做</th><th scope="col">点开看</th><th scope="col">证明到哪一步</th></tr></thead><tbody>
 <tr><th scope="row">硬件参与<br><q>硬件参与，模型贡献明确</q></th><td>松果 CAM 看、听、说，屏幕还能点。BOOKOO 秤给出重量和流速。秤和画面对得上，教练才开口。</td><td><a href="#gallery">五个界面和触摸区</a> · <a href="#curves">秤和画面的曲线</a></td><td><span class="proof todo">还要真机</span> 驱动代码写好了，只对过模拟接口</td></tr>
-<tr><th scope="row">模型实质改变动作<br><q>模型的输出须参与后续行动或结果判断</q></th><td>45 次模型调用里，9 次改变了教练的动作：叫回水流、推迟注水、改水量、给收尾扣分。</td><td><a href="#cup" data-show="8">叫回水流</a> · <a href="#cup" data-show="11">推迟注水</a> · <a href="#cup" data-show="10">改水量</a> · <a href="#cup" data-show="17">看粉床</a></td><td><span class="proof">离线可查</span> 模型由固定规则代答</td></tr>
-<tr><th scope="row">场景可验证<br><q>场景具体，任务结果可验证</q></th><td>一杯手冲，从扫豆袋到下一杯怎么改，每一步都有秤的读数。同一支豆子再扫一次，教练先说“上次偏酸，研磨细半格”。</td><td><a href="#cup" data-show="18">这一杯的结论</a> · <a href="#again">下一杯的开场</a> · <a href="#curves">每秒的读数</a></td><td><span class="proof">离线可查</span> 秤和画面是合成的</td></tr>
+<tr><th scope="row">模型实质改变动作<br><q>模型的输出须参与后续行动或结果判断</q></th><td>45 次模型调用里，9 次改变了教练的动作：叫回水流、推迟注水、改水量、给收尾扣分。</td><td><a href="#hud" data-show="8">叫回水流</a> · <a href="#hud" data-show="11">推迟注水</a> · <a href="#hud" data-show="10">改水量</a> · <a href="#hud" data-show="17">看粉床</a></td><td><span class="proof">离线可查</span> 模型由固定规则代答</td></tr>
+<tr><th scope="row">场景可验证<br><q>场景具体，任务结果可验证</q></th><td>一杯手冲，从扫豆袋到下一杯怎么改，每一步都有秤的读数。同一支豆子再扫一次，教练先说“上次偏酸，研磨细半格”。</td><td><a href="#hud" data-show="18">这一杯的结论</a> · <a href="#again">下一杯的开场</a> · <a href="#curves">每秒的读数</a></td><td><span class="proof">离线可查</span> 秤和画面是合成的</td></tr>
 <tr><th scope="row">过程可复现<br><q>过程可查，材料可复现</q></th><td>一条命令重跑单元测试、这一杯、全部评测，再核对这一页。每句话是哪次调用引起的，都有记录。</td><td><a href="#check">自己跑一遍</a> · <a href="#numbers">全部模型调用</a> · <a href="#benchmark">评测</a></td><td><span class="proof">离线可查</span> 不用 Key，不用联网</td></tr>
 <tr><th scope="row">实机边界声明<br><q>作品数据请确保真实、原创或已获得合法授权</q></th><td>合成的数据写明是合成的，规则代答的地方写明是代答。没指出来的错误也列出来。</td><td><a href="#limits">这一页不能证明什么</a> · <a href="#faults">没做到的</a></td><td><span class="proof todo">还要真机</span> 实机视频和真实模型的审计记录还没有</td></tr>
 </tbody></table><table class="wide matrix">
