@@ -61,9 +61,16 @@ def score(recipe: Recipe, trace: list[Pour], water_g: float, end_s: float, bed: 
     if not trace:
         return Score(1, 1, 1, ("没有记录到有效注水",))
     first = trace[0]
-    ratio = first.grams / recipe.dose_g
-    if len(recipe.stages) > 1 and not 1.6 <= ratio <= 3.3:
-        lose("闷蒸", 1 if 1.3 <= ratio <= 4 else 2, f"闷蒸水是粉量的 {ratio:.1f} 倍")
+    if len(recipe.stages) != 1:
+        bloom_target = recipe.stages[0].target_g if recipe.stages else 0.0
+        if bloom_target > 0:
+            bloom_miss = abs(first.grams - bloom_target) / bloom_target
+            if bloom_miss > 0.2:
+                lose("闷蒸", 1 if bloom_miss <= 0.4 else 2, f"闷蒸水量 {first.grams:.0f} 克，计划 {bloom_target:.0f} 克")
+        elif recipe.dose_g > 0:
+            ratio = first.grams / recipe.dose_g
+            if not 1.6 <= ratio <= 3.3:
+                lose("闷蒸", 1 if 1.3 <= ratio <= 4 else 2, f"闷蒸水是粉量的 {ratio:.1f} 倍")
     if len(trace) > 1 and len(recipe.stages) > 1:
         rest, planned = trace[1].start_s - first.end_s, recipe.stages[1].start_s - recipe.stages[0].pour_s
         if abs(rest - planned) > 8:

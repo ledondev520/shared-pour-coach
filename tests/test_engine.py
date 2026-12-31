@@ -1,14 +1,15 @@
+from dataclasses import replace
 import unittest
 
 import support  # noqa: F401 - sets the import path
 
-from scenarios import THREE
+from scenarios import TEN, THREE
 from shared_pour_coach.engine.brew import BrewTracker
 from shared_pour_coach.engine.dose import DoseLock
 from shared_pour_coach.engine.fusion import POLICIES, CoachFusionGuard
 from shared_pour_coach.engine.gate import MAX_CALLS, FrameGate
 from shared_pour_coach.engine.review import next_cup, pours, score
-from shared_pour_coach.models import BedReport, BrewObservation, FramePacket, ScaleFrame, TasteNote
+from shared_pour_coach.models import BedReport, BrewObservation, FramePacket, Recipe, ScaleFrame, Stage, TasteNote
 
 
 def weight(grams: float, timer_ms: int = 0, flow: float = 0.0) -> ScaleFrame:
@@ -301,9 +302,39 @@ class ReviewTest(unittest.TestCase):
     def test_every_lost_point_has_a_reason(self):
         result = score(THREE, self.trace((0, 3, 4), (12, 20, 10)), 212, 100, BedReport("crater", "high", "clogged"), {"wall_pour", "channeling", "bloom_dry"})
         self.assertEqual((result.bloom, result.flow, result.finish), (1, 1, 1))
-        for word in ("粉量的 0.", "闷蒸停了", "干粉", "平均流速", "超过 8 g/s", "冲到滤纸", "冲出坑", "总水量 212", "用时 100", "堵塞", "不平", "挂壁"):
+        for word in ("闷蒸水量 11 克，计划 38 克", "闷蒸停了", "干粉", "平均流速", "超过 8 g/s", "冲到滤纸", "冲出坑", "总水量 212", "用时 100", "堵塞", "不平", "挂壁"):
             self.assertTrue(any(word in reason for reason in result.reasons), (word, result.reasons))
         self.assertEqual(score(THREE, [], 0, 0, None, set()).reasons, ("没有记录到有效注水",))
+
+    def test_ten_stage_bloom_scores_against_planned_target(self):
+        clean = score(TEN, self.trace((0, 7.6, 4.0), (27.5, 7.0, 4.0)), 280, 180, None, set())
+        self.assertEqual(clean.bloom, 5)
+        self.assertFalse(any("闷蒸" in reason for reason in clean.reasons), clean.reasons)
+
+        moderate = score(TEN, self.trace((0, 5.2, 4.0), (27.5, 7.0, 4.0)), 280, 180, None, set())
+        self.assertEqual(moderate.bloom, 4)
+        self.assertTrue(any("闷蒸 -1：闷蒸水量 20 克，计划 30 克" in r for r in moderate.reasons), moderate.reasons)
+
+        large = score(TEN, self.trace((0, 3.2, 4.0), (27.5, 7.0, 4.0)), 280, 180, None, set())
+        self.assertEqual(large.bloom, 3)
+        self.assertTrue(any("闷蒸 -2：闷蒸水量 12 克，计划 30 克" in r for r in large.reasons), large.reasons)
+
+    def test_bloom_edge_cases(self):
+        single = replace(THREE, stages=(Stage(0.0, 240.0, 60.0, "第 1 段"),))
+        self.assertEqual(score(single, self.trace((0, 3.2, 4.0)), 240, 150, None, set()).bloom, 5)
+
+        empty_stages = replace(THREE, stages=())
+        fallback = score(empty_stages, self.trace((0, 5.2, 4.0)), 240, 150, None, set())
+        self.assertEqual(fallback.bloom, 4)
+        self.assertTrue(any("闷蒸水是粉量的" in r for r in fallback.reasons), fallback.reasons)
+
+        zero_target = replace(THREE, stages=(Stage(0.0, 0.0, 0.0, "闷蒸"), THREE.stages[1]))
+        fallback_zero = score(zero_target, self.trace((0, 5.2, 4.0)), 240, 150, None, set())
+        self.assertEqual(fallback_zero.bloom, 4)
+        self.assertTrue(any("闷蒸水是粉量的" in r for r in fallback_zero.reasons), fallback_zero.reasons)
+
+        zero_dose = Recipe(0.0, 240.0, (), 150.0)
+        self.assertEqual(score(zero_dose, self.trace((0, 5.2, 4.0)), 240, 150, None, set()).bloom, 5)
 
     def test_one_change_at_a_time(self):
         fine = score(THREE, self.trace((0, 9, 4.2), (30, 24, 4.2), (75, 24, 4.2)), 239, 150, None, set())

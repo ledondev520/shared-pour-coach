@@ -82,6 +82,10 @@
      "passed": 21,
      "total": 21
     },
+    "review": {
+     "passed": 1,
+     "total": 1
+    },
     "taste": {
      "passed": 1,
      "total": 1
@@ -170,7 +174,13 @@
     "false_alarms": [],
     "stages_announced": 10,
     "spoken_per_min": 4.0,
-    "checks": [],
+    "checks": [
+     {
+      "skill": "review",
+      "what": "score.bloom",
+      "ok": true
+     }
+    ],
     "vision": {
      "frames": 359,
      "calls": {

@@ -145,7 +145,7 @@ def all_scenarios() -> list[Scenario]:
     return [
         three("normal_3_stage", "normal", "三段式，一切正常", bed={"wall": 0.05}),
         three("normal_light_steam", "normal", "三段式，薄蒸汽", during=((0, 150, {"steam": 0.2}),)),
-        ten("normal_ten_stage", "normal", "吧台十段式，一切正常"),
+        ten("normal_ten_stage", "normal", "吧台十段式，一切正常", checks=(("review", "score.bloom", 5),)),
         three("normal_dim_light", "normal", "三段式，灯光偏暗", during=((0, 150, {"light": 0.55}),)),
 
         three("fast_flow", "flow", "第二段流速 10 g/s", pours(THREE, p2={"flow": 10}), (Mistake("flow_fast", p2, p2 + 10, "scale"),)),
