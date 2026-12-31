@@ -281,13 +281,18 @@ class StatusPoller(ScaleSource):
 
     mode = "shared_pour_poll"
 
-    def __init__(self, url: str | None = None, interval_s: float = 1.0) -> None:
+    def __init__(self, url: str | None = None, interval_s: float = 1.0, max_backoff_s: float | None = None) -> None:
         super().__init__()
         self.url, self.interval_s = url or status_url(), interval_s
+        default_cap = max(15.0, self.interval_s * 5.0)
+        self.max_backoff_s = float(max(self.interval_s, default_cap if max_backoff_s is None else max_backoff_s))
         self.status: BarStatus | None = None
         self.last_brew_id: int | None = None  # the brew the server recorded last while we watched
         # The server hands out a guest cookie; keeping it makes one session one visitor.
         self._opener = opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def _wait_seconds(self, failures: int) -> float:
+        return float(min(self.interval_s * 2 ** min(max(failures, 0), 4), self.max_backoff_s))
 
     def fetch(self) -> BarStatus:
         request = urllib.request.Request(self.url, headers={"Accept": "application/json"})
@@ -310,7 +315,7 @@ class StatusPoller(ScaleSource):
             except (OSError, http.client.HTTPException, ValueError) as e:
                 failures += 1
                 self.error = f"状态接口不可用: {type(e).__name__}"
-            self._stop.wait(min(self.interval_s * 2 ** min(failures, 4), 15.0))
+            self._stop.wait(self._wait_seconds(failures))
 
 
 def load_replay(path: str | Path) -> list[dict]:

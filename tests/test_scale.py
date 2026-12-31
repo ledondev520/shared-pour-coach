@@ -205,6 +205,59 @@ class PollerTest(unittest.TestCase):
             self.assertEqual(StatusPoller("http://127.0.0.1:9/custom").url, "http://127.0.0.1:9/custom")
             self.assertEqual(open_scale("poll:http://127.0.0.1:9/custom").url, "http://127.0.0.1:9/custom")
 
+    def test_wait_seconds_scales_backoff_cap_with_interval(self):
+        default = StatusPoller(interval_s=1.0)
+        self.assertEqual(default.max_backoff_s, 15.0)
+        self.assertEqual([default._wait_seconds(f) for f in range(6)], [1.0, 2.0, 4.0, 8.0, 15.0, 15.0])
+
+        ble = StatusPoller(interval_s=60)
+        self.assertEqual(ble.max_backoff_s, 300.0)
+        self.assertEqual([ble._wait_seconds(f) for f in range(6)], [60.0, 120.0, 240.0, 300.0, 300.0, 300.0])
+
+        capped = StatusPoller(interval_s=60, max_backoff_s=180.0)
+        self.assertEqual(capped.max_backoff_s, 180.0)
+        self.assertEqual([capped._wait_seconds(f) for f in range(4)], [60.0, 120.0, 180.0, 180.0])
+
+        floored = StatusPoller(interval_s=60, max_backoff_s=15.0)
+        self.assertEqual(floored.max_backoff_s, 60.0)
+        self.assertEqual([floored._wait_seconds(f) for f in range(4)], [60.0, 60.0, 60.0, 60.0])
+
+    def test_long_interval_backoff_and_recovery_reset(self):
+        healthy = parse_status(status())
+        outcomes = [healthy, OSError("down"), OSError("down"), OSError("down"), OSError("down"), OSError("down"), healthy]
+        waits: list[float] = []
+        source = StatusPoller("http://127.0.0.1:9/unused", interval_s=60)
+
+        def fake_fetch():
+            outcome = outcomes.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+
+        def fake_wait(timeout: float | None = None) -> bool:
+            assert timeout is not None
+            waits.append(timeout)
+            if not outcomes:
+                source._stop.set()
+            return source._stop.is_set()
+
+        source.fetch = fake_fetch  # type: ignore[method-assign]
+        source._stop.wait = fake_wait  # type: ignore[method-assign]
+        source._run()
+
+        self.assertEqual(waits, [60.0, 120.0, 240.0, 300.0, 300.0, 300.0, 60.0])
+        self.assertEqual(source.error, "")
+
+    def test_close_wakes_long_interval_wait_promptly(self):
+        with http_server(lambda *_: Reply(status())) as (url, requests):
+            source = StatusPoller(url + "/api/status", interval_s=60)
+            source.start()
+            wait_until(lambda: len(requests) >= 1 and source.status is not None)
+            began = time.monotonic()
+            source.close()
+            elapsed = time.monotonic() - began
+        self.assertLess(elapsed, 2.0)
+
 
 class ReplaySourceTest(unittest.TestCase):
     def test_file(self):
