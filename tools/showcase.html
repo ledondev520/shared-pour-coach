@@ -37,6 +37,12 @@ a { color: var(--green); }
 .screen { grid-area: screen; align-self: start; margin: 0; }
 .screen svg { display: block; width: 100%; height: auto; border: 10px solid var(--ink); border-radius: 18px; background: var(--ink); }
 .screen figcaption { padding: 8px 4px 0; font-size: 14px; color: var(--muted); }
+.stepper { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.stepper button { min-height: 34px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: 14px/1.4 var(--sans); cursor: pointer; }
+.stepper button:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
+.stepper button:disabled { opacity: 0.45; cursor: not-allowed; }
+#step-pos { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mobile-why { display: none; }
 .why { grid-area: why; }
 .why > div { display: grid; gap: 4px 20px; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
 .why > div > p, .why > div > dl { grid-column: 2; }
@@ -72,6 +78,16 @@ time { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400
 .plot .cue { fill: var(--card); stroke: var(--muted); stroke-width: 2; }
 .plot .cue.alert { fill: var(--amber); stroke: var(--amber); }
 .plot .hit { fill: transparent; cursor: pointer; }
+.plot .hit:focus-visible { outline: 3px solid var(--scale); outline-offset: 2px; stroke: var(--scale); stroke-width: 2.5; fill: rgb(37 125 224 / 0.14); }
+.plot .hit.active { stroke: var(--ink); stroke-width: 1.5; fill: rgb(41 46 37 / 0.08); }
+.chart-caption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 6px; background: var(--paper); font-size: 14px; }
+.chart-caption.alert { border-left-color: var(--amber); }
+.chart-caption .cap-main { flex: 1 1 360px; min-width: 0; }
+.chart-caption .cap-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.chart-caption .cap-rule { margin: 2px 0 0; color: var(--ink); max-width: none; }
+.chart-caption .cap-meta { margin: 2px 0 0; font-size: 13px; color: var(--muted); max-width: none; }
+.chart-caption a { white-space: nowrap; font-weight: 600; text-decoration: none; }
+.chart-caption a:hover { text-decoration: underline; }
 #cursor { stroke: var(--ink); stroke-width: 1.5; }
 #hair { stroke: var(--muted); }
 #tip { position: absolute; top: 74px; z-index: 1; margin-left: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px;
@@ -100,11 +116,27 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 
 @media (max-width: 860px) {
   #cup { display: flex; flex-direction: column; }
-  .screen { position: sticky; top: 0; z-index: 2; align-self: stretch; margin: 0 -8px; padding: 8px; background: var(--paper); }
-  .screen svg { width: min(100%, 56vh); margin: 0 auto; border-width: 6px; border-radius: 12px; }  /* leaves room for the list on a phone held sideways */
+  .screen { position: sticky; top: 0; z-index: 2; align-self: stretch; margin: 0 -8px; padding: 8px; background: var(--paper); border-bottom: 1px solid var(--line); }
+  .screen svg { width: min(100%, 44vh); margin: 0 auto; border-width: 6px; border-radius: 12px; }  /* leaves room for the list on a phone held sideways */
   .screen figcaption { display: none; }
+  .stepper { margin-top: 6px; }
+  .stepper button { min-height: 30px; padding: 2px 10px; font-size: 13px; }
+  .mobile-why { display: block; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 6px; background: var(--card); font-size: 13px; line-height: 1.45; }
+  .mobile-why.alert { border-left-color: var(--amber); }
+  .mobile-why-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .mobile-why-text { min-width: 0; flex: 1; }
+  #m-rule { margin: 0; font-weight: 600; color: var(--ink); max-width: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #m-meta { margin: 2px 0 0; font-size: 12px; color: var(--muted); max-width: none; }
+  #why-toggle { flex: 0 0 auto; min-height: 28px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--green); font: 12px/1.3 var(--sans); font-weight: 600; cursor: pointer; }
+  #mobile-why-detail { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); max-height: 34vh; overflow-y: auto; font-size: 13px; }
+  #mobile-why-detail img { display: block; width: 120px; margin-bottom: 6px; border-radius: 6px; }
+  #mobile-why-detail p { margin: 0 0 6px; font-weight: 600; max-width: none; }
+  #mobile-why-detail dl { font-size: 13px; gap: 2px 10px; }
   .why img { grid-row: 1; width: 132px; }
   .why > div > dl { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) and (max-height: 500px) {
+  .screen svg { width: min(100%, 32vh); }
 }
 </style>
 </head>
@@ -122,6 +154,21 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
   <h2>这杯咖啡里，教练说了 {{count}} 句话</h2>
   <figure class="screen">
 {{screens}}
+    <div class="stepper" id="stepper" role="group" aria-label="按顺序切换提示">
+      <button type="button" id="prev-moment" aria-label="上一条提示">上一条</button>
+      <span id="step-pos" aria-live="polite">{{opened_pos}}</span>
+      <button type="button" id="next-moment" aria-label="下一条提示">下一条</button>
+    </div>
+    <div class="mobile-why" id="mobile-why" aria-live="polite">
+      <div class="mobile-why-bar">
+        <div class="mobile-why-text">
+          <p id="m-rule"></p>
+          <p id="m-meta"></p>
+        </div>
+        <button type="button" id="why-toggle" aria-expanded="false" aria-controls="mobile-why-detail">展开详情</button>
+      </div>
+      <div id="mobile-why-detail" hidden></div>
+    </div>
     <figcaption>松果 CAM 的 2.4 寸屏，640 × 480。实物只有 49 × 37 毫米，手又占着，所以一屏只放一件大事。</figcaption>
   </figure>
   <div class="why" aria-live="polite">
@@ -136,6 +183,14 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
   <h2>秤知道注了多少水，画面知道水流到了哪里</h2>
   <p>{{story}}</p>
   <div class="card">
+    <div class="chart-caption" id="chart-caption" aria-live="polite">
+      <div class="cap-main">
+        <div class="cap-head"><time id="cap-time"></time><strong id="cap-text"></strong></div>
+        <p class="cap-rule" id="cap-rule"></p>
+        <p class="cap-meta" id="cap-meta"></p>
+      </div>
+      <a href="#cup">回到上方屏幕 ↑</a>
+    </div>
     <div class="scroll"><div class="plot">
 {{chart}}
       <div id="tip" hidden>
@@ -189,18 +244,55 @@ python3 tools/check_demo.py</pre>
 const byId = id => document.getElementById(id);
 const data = JSON.parse(byId("data").textContent);
 const plot = byId("plot"), tip = byId("tip");
+const prevBtn = byId("prev-moment"), nextBtn = byId("next-moment"), stepPos = byId("step-pos"), stepper = byId("stepper");
+const whyToggle = byId("why-toggle"), mobileWhy = byId("mobile-why"), mobileWhyDetail = byId("mobile-why-detail");
+const chartCaption = byId("chart-caption");
 const x = s => data.left + (data.right - data.left) * s / data.span;
-let at = 0;
+let at = 0, current = data.opened;
 
 function place(line, s) {
   line.style.display = s === null ? "none" : "";
   line.setAttribute("transform", `translate(${s === null ? 0 : x(s)} 0)`);
 }
 
+function modelNotice(info) {
+  if (info.model) {
+    return `真机：${info.model}（离线规则代答${info.hasImage ? " · 合成画面" : " · 合成数据"}）`;
+  }
+  return "仅秤与计时（离线合成数据 · 无模型调用）";
+}
+
 function show(i) {
-  for (const part of document.querySelectorAll("[data-moment]")) part.hidden = part.dataset.moment !== i;
-  for (const button of document.querySelectorAll(".list button")) button.setAttribute("aria-pressed", button.dataset.show === i);
-  place(byId("cursor"), data.cues[i]);
+  const idx = Math.max(0, Math.min(data.cues.length - 1, Number(i)));
+  const key = String(idx);
+  current = idx;
+  for (const part of document.querySelectorAll("[data-moment]")) part.hidden = part.dataset.moment !== key;
+  for (const button of document.querySelectorAll(".list button")) button.setAttribute("aria-pressed", button.dataset.show === key);
+  for (const hit of document.querySelectorAll("#plot .hit")) hit.classList.toggle("active", hit.dataset.show === key);
+  place(byId("cursor"), data.cues[idx]);
+
+  const total = data.cues.length;
+  stepPos.textContent = `${idx + 1} / ${total}`;
+  const wasPrev = document.activeElement === prevBtn;
+  const wasNext = document.activeElement === nextBtn;
+  prevBtn.disabled = idx === 0;
+  nextBtn.disabled = idx === total - 1;
+  if (wasPrev && prevBtn.disabled) nextBtn.focus();
+  if (wasNext && nextBtn.disabled) prevBtn.focus();
+
+  const info = data.moments[idx];
+  const notice = modelNotice(info);
+  byId("cap-time").textContent = info.time;
+  byId("cap-text").textContent = info.text;
+  byId("cap-rule").textContent = info.rule;
+  byId("cap-meta").textContent = notice;
+  chartCaption.classList.toggle("alert", info.alert);
+
+  byId("m-rule").textContent = info.rule;
+  byId("m-meta").textContent = notice;
+  mobileWhy.classList.toggle("alert", info.alert);
+  const activeWhy = document.querySelector(`.why > div[data-moment="${key}"]`);
+  mobileWhyDetail.innerHTML = activeWhy ? activeWhy.innerHTML : "";
 }
 
 function read(k) {
@@ -228,6 +320,32 @@ document.addEventListener("click", event => {
   const target = event.target.closest("[data-show]");
   if (target) show(target.dataset.show);
 });
+prevBtn.addEventListener("click", () => { if (current > 0) show(current - 1); });
+nextBtn.addEventListener("click", () => { if (current < data.cues.length - 1) show(current + 1); });
+stepper.addEventListener("keydown", event => {
+  const step = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: -1e9, End: 1e9}[event.key];
+  if (step) {
+    event.preventDefault();
+    show(current + step);
+  }
+});
+whyToggle.addEventListener("click", () => {
+  const expanded = whyToggle.getAttribute("aria-expanded") === "true";
+  whyToggle.setAttribute("aria-expanded", String(!expanded));
+  whyToggle.textContent = expanded ? "展开详情" : "收起详情";
+  mobileWhyDetail.hidden = expanded;
+});
+plot.addEventListener("keydown", event => {
+  const hit = event.target.closest(".hit[data-show]");
+  if (hit && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    show(hit.dataset.show);
+    return;
+  }
+  if (event.target !== plot) return;
+  const step = {ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10, Home: -1e9, End: 1e9}[event.key];
+  if (step) { event.preventDefault(); read(at + step); }
+});
 for (const kind of ["pointermove", "pointerdown"]) plot.addEventListener(kind, event => {
   const box = plot.getBoundingClientRect();
   const s = ((event.clientX - box.left) / box.width * data.width - data.left) / (data.right - data.left) * data.span;
@@ -236,10 +354,7 @@ for (const kind of ["pointermove", "pointerdown"]) plot.addEventListener(kind, e
 plot.addEventListener("pointerleave", away);
 plot.addEventListener("focus", () => read(at));
 plot.addEventListener("blur", away);
-plot.addEventListener("keydown", event => {
-  const step = {ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10, Home: -1e9, End: 1e9}[event.key];
-  if (step) { event.preventDefault(); read(at + step); }
-});
+show(data.opened);
 away();
 </script>
 </body>

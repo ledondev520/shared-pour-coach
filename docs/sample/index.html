@@ -37,6 +37,12 @@ a { color: var(--green); }
 .screen { grid-area: screen; align-self: start; margin: 0; }
 .screen svg { display: block; width: 100%; height: auto; border: 10px solid var(--ink); border-radius: 18px; background: var(--ink); }
 .screen figcaption { padding: 8px 4px 0; font-size: 14px; color: var(--muted); }
+.stepper { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.stepper button { min-height: 34px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: 14px/1.4 var(--sans); cursor: pointer; }
+.stepper button:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
+.stepper button:disabled { opacity: 0.45; cursor: not-allowed; }
+#step-pos { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mobile-why { display: none; }
 .why { grid-area: why; }
 .why > div { display: grid; gap: 4px 20px; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
 .why > div > p, .why > div > dl { grid-column: 2; }
@@ -72,6 +78,16 @@ time { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400
 .plot .cue { fill: var(--card); stroke: var(--muted); stroke-width: 2; }
 .plot .cue.alert { fill: var(--amber); stroke: var(--amber); }
 .plot .hit { fill: transparent; cursor: pointer; }
+.plot .hit:focus-visible { outline: 3px solid var(--scale); outline-offset: 2px; stroke: var(--scale); stroke-width: 2.5; fill: rgb(37 125 224 / 0.14); }
+.plot .hit.active { stroke: var(--ink); stroke-width: 1.5; fill: rgb(41 46 37 / 0.08); }
+.chart-caption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 6px; background: var(--paper); font-size: 14px; }
+.chart-caption.alert { border-left-color: var(--amber); }
+.chart-caption .cap-main { flex: 1 1 360px; min-width: 0; }
+.chart-caption .cap-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.chart-caption .cap-rule { margin: 2px 0 0; color: var(--ink); max-width: none; }
+.chart-caption .cap-meta { margin: 2px 0 0; font-size: 13px; color: var(--muted); max-width: none; }
+.chart-caption a { white-space: nowrap; font-weight: 600; text-decoration: none; }
+.chart-caption a:hover { text-decoration: underline; }
 #cursor { stroke: var(--ink); stroke-width: 1.5; }
 #hair { stroke: var(--muted); }
 #tip { position: absolute; top: 74px; z-index: 1; margin-left: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px;
@@ -100,11 +116,27 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 
 @media (max-width: 860px) {
   #cup { display: flex; flex-direction: column; }
-  .screen { position: sticky; top: 0; z-index: 2; align-self: stretch; margin: 0 -8px; padding: 8px; background: var(--paper); }
-  .screen svg { width: min(100%, 56vh); margin: 0 auto; border-width: 6px; border-radius: 12px; }  /* leaves room for the list on a phone held sideways */
+  .screen { position: sticky; top: 0; z-index: 2; align-self: stretch; margin: 0 -8px; padding: 8px; background: var(--paper); border-bottom: 1px solid var(--line); }
+  .screen svg { width: min(100%, 44vh); margin: 0 auto; border-width: 6px; border-radius: 12px; }  /* leaves room for the list on a phone held sideways */
   .screen figcaption { display: none; }
+  .stepper { margin-top: 6px; }
+  .stepper button { min-height: 30px; padding: 2px 10px; font-size: 13px; }
+  .mobile-why { display: block; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 6px; background: var(--card); font-size: 13px; line-height: 1.45; }
+  .mobile-why.alert { border-left-color: var(--amber); }
+  .mobile-why-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .mobile-why-text { min-width: 0; flex: 1; }
+  #m-rule { margin: 0; font-weight: 600; color: var(--ink); max-width: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #m-meta { margin: 2px 0 0; font-size: 12px; color: var(--muted); max-width: none; }
+  #why-toggle { flex: 0 0 auto; min-height: 28px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--green); font: 12px/1.3 var(--sans); font-weight: 600; cursor: pointer; }
+  #mobile-why-detail { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); max-height: 34vh; overflow-y: auto; font-size: 13px; }
+  #mobile-why-detail img { display: block; width: 120px; margin-bottom: 6px; border-radius: 6px; }
+  #mobile-why-detail p { margin: 0 0 6px; font-weight: 600; max-width: none; }
+  #mobile-why-detail dl { font-size: 13px; gap: 2px 10px; }
   .why img { grid-row: 1; width: 132px; }
   .why > div > dl { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) and (max-height: 500px) {
+  .screen svg { width: min(100%, 32vh); }
 }
 </style>
 </head>
@@ -511,6 +543,21 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <text x="320" y="403.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">下杯研磨细半格，</text>
 <text x="320" y="459.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">水流收在中心</text>
 </svg></div>
+    <div class="stepper" id="stepper" role="group" aria-label="按顺序切换提示">
+      <button type="button" id="prev-moment" aria-label="上一条提示">上一条</button>
+      <span id="step-pos" aria-live="polite">9 / 19</span>
+      <button type="button" id="next-moment" aria-label="下一条提示">下一条</button>
+    </div>
+    <div class="mobile-why" id="mobile-why" aria-live="polite">
+      <div class="mobile-why-bar">
+        <div class="mobile-why-text">
+          <p id="m-rule"></p>
+          <p id="m-meta"></p>
+        </div>
+        <button type="button" id="why-toggle" aria-expanded="false" aria-controls="mobile-why-detail">展开详情</button>
+      </div>
+      <div id="mobile-why-detail" hidden></div>
+    </div>
     <figcaption>松果 CAM 的 2.4 寸屏，640 × 480。实物只有 49 × 37 毫米，手又占着，所以一屏只放一件大事。</figcaption>
   </figure>
   <div class="why" aria-live="polite">
@@ -566,6 +613,14 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
   <h2>秤知道注了多少水，画面知道水流到了哪里</h2>
   <p>0:38 秤上的水流是每秒 4.5 克，挑不出毛病，画面里水却冲到了滤纸上。后来第 3 段该注时，画面里的液面还高，教练让它等了 9.4 秒。</p>
   <div class="card">
+    <div class="chart-caption" id="chart-caption" aria-live="polite">
+      <div class="cap-main">
+        <div class="cap-head"><time id="cap-time"></time><strong id="cap-text"></strong></div>
+        <p class="cap-rule" id="cap-rule"></p>
+        <p class="cap-meta" id="cap-meta"></p>
+      </div>
+      <a href="#cup">回到上方屏幕 ↑</a>
+    </div>
     <div class="scroll"><div class="plot">
 <svg id="plot" viewBox="0 0 960 546" tabindex="0" role="slider" aria-label="冲煮时间，用左右方向键移动" aria-valuemin="0" aria-valuemax="137.1" aria-valuenow="0" aria-valuetext="0:00">
 <text x="64" y="14" text-anchor="start" class="name">教练开口</text>
@@ -653,29 +708,29 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <text x="336" y="460" text-anchor="start" class="note">带圈：水流冲到滤纸</text>
 <text x="579" y="446" text-anchor="start" class="note">液面还高，第 3 段推迟 9.4 秒</text>
 <circle class="cue" cx="70.9" cy="36" r="5"/>
-<circle class="hit" cx="70.9" cy="36" r="12" data-show="4"/>
+<circle class="hit" cx="70.9" cy="36" r="12" data-show="4" tabindex="0" role="button" aria-label="0:01 闷蒸，注到 38 克"/>
 <circle class="cue" cx="109.9" cy="36" r="5"/>
-<circle class="hit" cx="109.9" cy="36" r="12" data-show="5"/>
+<circle class="hit" cx="109.9" cy="36" r="12" data-show="5" tabindex="0" role="button" aria-label="0:07 快到了，准备收水"/>
 <circle class="cue" cx="155.1" cy="36" r="5"/>
-<circle class="hit" cx="155.1" cy="36" r="12" data-show="6"/>
+<circle class="hit" cx="155.1" cy="36" r="12" data-show="6" tabindex="0" role="button" aria-label="0:14 鼓泡很足，豆子新鲜。"/>
 <circle class="cue" cx="240.0" cy="36" r="5"/>
-<circle class="hit" cx="240.0" cy="36" r="12" data-show="7"/>
+<circle class="hit" cx="240.0" cy="36" r="12" data-show="7" tabindex="0" role="button" aria-label="0:28 第 2 段，注到 141 克"/>
 <circle class="cue alert" cx="302.9" cy="36" r="5"/>
-<circle class="hit" cx="302.9" cy="36" r="12" data-show="8"/>
+<circle class="hit" cx="302.9" cy="36" r="12" data-show="8" tabindex="0" role="button" aria-label="0:38 水流偏外，收回中心"/>
 <circle class="cue" cx="384.6" cy="36" r="5"/>
-<circle class="hit" cx="384.6" cy="36" r="12" data-show="9"/>
+<circle class="hit" cx="384.6" cy="36" r="12" data-show="9" tabindex="0" role="button" aria-label="0:51 快到了，准备收水"/>
 <circle class="cue" cx="447.4" cy="36" r="5"/>
-<circle class="hit" cx="447.4" cy="36" r="12" data-show="10"/>
+<circle class="hit" cx="447.4" cy="36" r="12" data-show="10" tabindex="0" role="button" aria-label="1:01 好，总水量 220 克"/>
 <circle class="cue alert" cx="522.9" cy="36" r="5"/>
-<circle class="hit" cx="522.9" cy="36" r="12" data-show="11"/>
+<circle class="hit" cx="522.9" cy="36" r="12" data-show="11" tabindex="0" role="button" aria-label="1:13 液面还高，先等等"/>
 <circle class="cue" cx="582.6" cy="36" r="5"/>
-<circle class="hit" cx="582.6" cy="36" r="12" data-show="12"/>
+<circle class="hit" cx="582.6" cy="36" r="12" data-show="12" tabindex="0" role="button" aria-label="1:22 第 3 段，注到 220 克"/>
 <circle class="cue" cx="678.1" cy="36" r="5"/>
-<circle class="hit" cx="678.1" cy="36" r="12" data-show="13"/>
+<circle class="hit" cx="678.1" cy="36" r="12" data-show="13" tabindex="0" role="button" aria-label="1:37 快到了，准备收水"/>
 <circle class="cue" cx="700.1" cy="36" r="5"/>
-<circle class="hit" cx="700.1" cy="36" r="12" data-show="14"/>
+<circle class="hit" cx="700.1" cy="36" r="12" data-show="14" tabindex="0" role="button" aria-label="1:41 水注完了，等它滴完"/>
 <circle class="cue" cx="890.6" cy="36" r="5"/>
-<circle class="hit" cx="890.6" cy="36" r="12" data-show="15"/>
+<circle class="hit" cx="890.6" cy="36" r="12" data-show="15" tabindex="0" role="button" aria-label="2:11 滴完了，拿起滤杯"/>
 </svg>
       <div id="tip" hidden>
         <div id="tip-time"></div>
@@ -965,23 +1020,60 @@ python3 tools/check_demo.py</pre>
 </section>
 </main>
 <footer>分杯教练 0.1.0。本页由 <code>tools/build_showcase.py</code> 生成，不加载任何外部文件。</footer>
-<script type="application/json" id="data">{"width": 960, "left": 64, "right": 944, "span": 140, "cues": [null, null, null, null, 1.1, 7.3, 14.5, 28.0, 38.0, 51.0, 61.0, 73.0, 82.5, 97.7, 101.2, 131.5, null, null, null], "points": [[0.1, "0.8", "4.2", "0:00"], [1.1, "5.0", "4.1", "0:01"], [2.1, "9.2", "4.2", "0:02"], [3.1, "13.4", "4.1", "0:03"], [4.1, "17.7", "4.2", "0:04"], [5.1, "21.8", "4.2", "0:05"], [6.1, "26.1", "4.2", "0:06"], [7.1, "30.2", "4.2", "0:07"], [8.1, "34.4", "4.2", "0:08"], [9.1, "38.2", "3.8", "0:09"], [10.1, "38.2", "0.1", "0:10"], [11.1, "38.3", "0.0", "0:11"], [12.1, "38.2", "0.0", "0:12"], [13.1, "38.2", "0.0", "0:13"], [14.1, "38.3", "0.1", "0:14"], [15.1, "38.3", "0.1", "0:15"], [16.1, "38.2", "0.0", "0:16"], [17.1, "38.2", "0.1", "0:17"], [18.1, "38.3", "0.0", "0:18"], [19.1, "38.2", "0.0", "0:19"], [20.1, "38.3", "0.0", "0:20"], [21.1, "38.3", "0.1", "0:21"], [22.1, "38.2", "0.0", "0:22"], [23.1, "38.2", "0.0", "0:23"], [24.1, "38.2", "0.0", "0:24"], [25.1, "38.2", "0.0", "0:25"], [26.1, "38.2", "0.0", "0:26"], [27.1, "38.3", "0.1", "0:27"], [28.1, "38.2", "0.0", "0:28"], [29.1, "38.3", "0.0", "0:29"], [30.1, "39.1", "0.8", "0:30"], [31.1, "43.6", "4.5", "0:31"], [32.1, "48.1", "4.5", "0:32"], [33.1, "52.6", "4.5", "0:33"], [34.1, "57.2", "4.5", "0:34"], [35.1, "61.6", "4.4", "0:35"], [36.1, "66.1", "4.5", "0:36"], [37.1, "70.6", "4.5", "0:37"], [38.1, "75.1", "4.5", "0:38"], [39.1, "79.6", "4.4", "0:39"], [40.1, "84.1", "4.5", "0:40"], [41.1, "88.6", "4.5", "0:41"], [42.1, "93.1", "4.5", "0:42"], [43.1, "97.7", "4.5", "0:43"], [44.1, "102.1", "4.5", "0:44"], [45.1, "106.6", "4.5", "0:45"], [46.1, "111.1", "4.5", "0:46"], [47.1, "115.6", "4.4", "0:47"], [48.1, "120.2", "4.5", "0:48"], [49.1, "124.7", "4.5", "0:49"], [50.1, "129.1", "4.5", "0:50"], [51.1, "133.7", "4.5", "0:51"], [52.1, "138.2", "4.5", "0:52"], [53.1, "141.3", "3.3", "0:53"], [54.1, "141.3", "0.1", "0:54"], [55.1, "141.2", "0.0", "0:55"], [56.1, "141.3", "0.0", "0:56"], [57.1, "141.2", "0.0", "0:57"], [58.1, "141.3", "0.0", "0:58"], [59.1, "141.2", "0.0", "0:59"], [60.1, "141.2", "0.0", "1:00"], [61.1, "141.2", "0.0", "1:01"], [62.1, "141.3", "0.0", "1:02"], [63.1, "141.3", "0.0", "1:03"], [64.1, "141.3", "0.0", "1:04"], [65.1, "141.3", "0.1", "1:05"], [66.1, "141.3", "0.1", "1:06"], [67.1, "141.3", "0.0", "1:07"], [68.1, "141.2", "0.0", "1:08"], [69.1, "141.3", "0.0", "1:09"], [70.1, "141.3", "0.0", "1:10"], [71.1, "141.2", "0.0", "1:11"], [72.1, "141.2", "0.0", "1:12"], [73.1, "141.3", "0.1", "1:13"], [74.1, "141.3", "0.1", "1:14"], [75.1, "141.3", "0.0", "1:15"], [76.1, "141.3", "0.0", "1:16"], [77.1, "141.2", "0.0", "1:17"], [78.1, "141.3", "0.1", "1:18"], [79.1, "141.3", "0.1", "1:19"], [80.1, "141.3", "0.0", "1:20"], [81.1, "141.2", "0.0", "1:21"], [82.1, "142.2", "0.9", "1:22"], [83.1, "146.7", "4.5", "1:23"], [84.1, "151.2", "4.6", "1:24"], [85.1, "155.6", "4.4", "1:25"], [86.1, "160.1", "4.5", "1:26"], [87.1, "164.7", "4.5", "1:27"], [88.1, "169.2", "4.5", "1:28"], [89.1, "173.6", "4.5", "1:29"], [90.1, "178.2", "4.5", "1:30"], [91.1, "182.6", "4.4", "1:31"], [92.1, "187.2", "4.5", "1:32"], [93.1, "191.7", "4.5", "1:33"], [94.1, "196.1", "4.4", "1:34"], [95.1, "200.7", "4.5", "1:35"], [96.1, "205.2", "4.5", "1:36"], [97.1, "209.6", "4.5", "1:37"], [98.1, "214.2", "4.5", "1:38"], [99.1, "218.7", "4.6", "1:39"], [100.1, "220.9", "2.4", "1:40"], [101.1, "221.0", "0.0", "1:41"], [102.1, "220.9", "0.0", "1:42"], [103.1, "220.9", "0.0", "1:43"], [104.1, "220.9", "0.0", "1:44"], [105.1, "221.0", "0.0", "1:45"], [106.1, "220.9", "0.0", "1:46"], [107.1, "220.9", "0.0", "1:47"], [108.1, "220.9", "0.1", "1:48"], [109.1, "220.9", "0.0", "1:49"], [110.1, "221.0", "0.1", "1:50"], [111.1, "220.9", "0.0", "1:51"], [112.1, "220.9", "0.0", "1:52"], [113.1, "221.0", "0.1", "1:53"], [114.1, "221.0", "0.0", "1:54"], [115.1, "220.9", "0.0", "1:55"], [116.1, "220.9", "0.0", "1:56"], [117.1, "221.0", "0.1", "1:57"], [118.1, "220.9", "0.0", "1:58"], [119.1, "220.9", "0.0", "1:59"], [120.1, "220.9", "0.0", "2:00"], [121.1, "220.9", "0.0", "2:01"], [122.1, "220.9", "0.0", "2:02"], [123.1, "220.9", "0.0", "2:03"], [124.1, "220.9", "0.0", "2:04"], [125.1, "221.0", "0.1", "2:05"], [126.1, "220.9", "0.0", "2:06"], [127.1, "221.0", "0.0", "2:07"], [128.1, "220.9", "0.0", "2:08"], [129.1, "221.0", "0.1", "2:09"], [130.1, "221.0", "0.1", "2:10"], [131.1, "220.9", "0.0", "2:11"], [132.1, "221.0", "0.1", "2:12"], [133.1, "220.9", "0.0", "2:13"], [134.1, "220.9", "0.0", "2:14"], [135.1, "220.9", "0.0", "2:15"], [136.1, "220.9", "0.0", "2:16"], [137.1, "220.9", "0.1", "2:17"]], "seen": [[0.5, "0:00 看到水流在中心，液面低"], [6.0, "0:06 看到水流在中心，液面正常"], [14.0, "0:14 看到没有注水，液面正常"], [22.0, "0:22 看到没有注水，液面低"], [25.5, "0:25 看到没有注水，液面低"], [27.0, "0:27 看到没有注水，液面低"], [28.5, "0:28 看到没有注水，液面低"], [33.0, "0:33 看到水流在中心，液面正常"], [36.0, "0:36 看到水流冲到滤纸，液面正常"], [37.0, "0:37 看到水流冲到滤纸，液面正常"], [41.0, "0:41 看到水流冲到滤纸，液面正常"], [46.0, "0:46 看到水流在中心，液面正常"], [50.0, "0:50 看到水流在中心，液面正常"], [57.0, "0:57 看到没有注水，液面正常"], [61.5, "1:01 看到没有注水，液面正常"], [66.5, "1:06 看到没有注水，液面正常"], [69.5, "1:09 看到没有注水，液面高"], [71.0, "1:11 看到没有注水，液面高"], [72.5, "1:12 看到没有注水，液面高"], [74.0, "1:14 看到没有注水，液面高"], [75.5, "1:15 看到没有注水，液面高"], [77.0, "1:17 看到没有注水，液面高"], [78.5, "1:18 看到没有注水，液面高"], [80.0, "1:20 看到没有注水，液面高"], [81.5, "1:21 看到没有注水，液面低"], [83.0, "1:23 看到水流在中心，液面正常"], [87.0, "1:27 看到水流在中心，液面正常"], [90.0, "1:30 看到水流在中心，液面正常"], [94.0, "1:34 看到水流在中心，液面正常"], [98.0, "1:38 看到水流在中心，液面正常"], [104.0, "1:44 看到没有注水，液面正常"], [108.5, "1:48 看到没有注水，液面正常"], [113.5, "1:53 看到没有注水，液面正常"], [121.5, "2:01 看到没有注水，液面正常"], [129.5, "2:09 看到没有注水，液面低"], [130.5, "2:10 看到没有注水，液面低"]]}</script>
+<script type="application/json" id="data">{"width": 960, "left": 64, "right": 944, "span": 140, "opened": 8, "cues": [null, null, null, null, 1.1, 7.3, 14.5, 28.0, 38.0, 51.0, 61.0, 73.0, 82.5, 97.7, 101.2, 131.5, null, null, null], "moments": [{"time": "扫豆袋", "phase": "扫豆袋", "text": "把豆袋正面放进框里", "rule": "点了屏幕上的“扫豆袋”。", "model": "", "hasImage": false, "alert": false}, {"time": "扫豆袋", "phase": "扫豆袋", "text": "没看清，靠近一点再试", "rule": "图太糊。置信度低于 0.6 就不采用，请对方靠近。", "model": "MiniCPM-OCR-1.0", "hasImage": false, "alert": true}, {"time": "扫豆袋", "phase": "扫豆袋", "text": "认出来了，古吉 罕贝拉，日晒，90 度", "rule": "豆名和处理法都认出来了。日晒豆的默认水温从 92 度改成 90 度。", "model": "MiniCPM-OCR-1.0", "hasImage": false, "alert": false}, {"time": "称粉", "phase": "称粉", "text": "粉 15.2 克，水 243 克", "rule": "读数稳住 1.2 秒就锁定粉量，水量按 1:16 算。", "model": "", "hasImage": false, "alert": false}, {"time": "0:01", "phase": "冲煮", "text": "闷蒸，注到 38 克", "rule": "下一段快到了，按配方和秤上的计时提前说。", "model": "", "hasImage": false, "alert": false}, {"time": "0:07", "phase": "冲煮", "text": "快到了，准备收水", "rule": "照现在的流速，2 秒后就到目标。", "model": "", "hasImage": false, "alert": false}, {"time": "0:14", "phase": "冲煮", "text": "鼓泡很足，豆子新鲜。", "rule": "问的是画面里的事，所以连同当时的画面一起问模型。", "model": "minicpm-o5-realtime", "hasImage": true, "alert": false}, {"time": "0:28", "phase": "冲煮", "text": "第 2 段，注到 141 克", "rule": "下一段快到了，按配方和秤上的计时提前说。", "model": "", "hasImage": false, "alert": false}, {"time": "0:38", "phase": "冲煮", "text": "水流偏外，收回中心", "rule": "连续两张图都看到水流冲到滤纸，秤也确认正在注水，才开口。光看秤，这一段完全正常。", "model": "MiniCPM-V-4.7-1B", "hasImage": true, "alert": true}, {"time": "0:51", "phase": "冲煮", "text": "快到了，准备收水", "rule": "照现在的流速，2 秒后就到目标。", "model": "", "hasImage": false, "alert": false}, {"time": "1:01", "phase": "冲煮", "text": "好，总水量 220 克", "rule": "听懂了是改水量。新水量在允许的范围内，才改配方。", "model": "MiniCPM5-2B", "hasImage": false, "alert": false}, {"time": "1:13", "phase": "冲煮", "text": "液面还高，先等等", "rule": "按计时该注下一段了，但刚看到的液面还高，所以往后推。", "model": "MiniCPM-V-4.7-1B", "hasImage": true, "alert": true}, {"time": "1:22", "phase": "冲煮", "text": "第 3 段，注到 220 克", "rule": "下一段快到了，按配方和秤上的计时提前说。", "model": "", "hasImage": false, "alert": false}, {"time": "1:37", "phase": "冲煮", "text": "快到了，准备收水", "rule": "照现在的流速，2 秒后就到目标。", "model": "", "hasImage": false, "alert": false}, {"time": "1:41", "phase": "冲煮", "text": "水注完了，等它滴完", "rule": "总水量到了，水流也停了。", "model": "", "hasImage": false, "alert": false}, {"time": "2:11", "phase": "冲煮", "text": "滴完了，拿起滤杯", "rule": "连续两张图都看到液面很低。秤分不出滴完没有。", "model": "MiniCPM-V-4.7-1B", "hasImage": true, "alert": false}, {"time": "复盘", "phase": "复盘", "text": "冲完了，把滤杯给镜头看看", "rule": "秤上的计时停了。", "model": "", "hasImage": false, "alert": false}, {"time": "复盘", "phase": "复盘", "text": "尝一口，酸、苦还是刚好？", "rule": "粉床已经看过。接下来问口感，因为画面尝不出味道。", "model": "MiniCPM-V-4.7-35B-A3B", "hasImage": true, "alert": false}, {"time": "复盘", "phase": "复盘", "text": "下杯研磨细半格，水流收在中心", "rule": "口感偏酸，加上冲过滤纸，合成一条建议：研磨和注水各最多改一处。", "model": "MiniCPM5-2B", "hasImage": false, "alert": false}], "points": [[0.1, "0.8", "4.2", "0:00"], [1.1, "5.0", "4.1", "0:01"], [2.1, "9.2", "4.2", "0:02"], [3.1, "13.4", "4.1", "0:03"], [4.1, "17.7", "4.2", "0:04"], [5.1, "21.8", "4.2", "0:05"], [6.1, "26.1", "4.2", "0:06"], [7.1, "30.2", "4.2", "0:07"], [8.1, "34.4", "4.2", "0:08"], [9.1, "38.2", "3.8", "0:09"], [10.1, "38.2", "0.1", "0:10"], [11.1, "38.3", "0.0", "0:11"], [12.1, "38.2", "0.0", "0:12"], [13.1, "38.2", "0.0", "0:13"], [14.1, "38.3", "0.1", "0:14"], [15.1, "38.3", "0.1", "0:15"], [16.1, "38.2", "0.0", "0:16"], [17.1, "38.2", "0.1", "0:17"], [18.1, "38.3", "0.0", "0:18"], [19.1, "38.2", "0.0", "0:19"], [20.1, "38.3", "0.0", "0:20"], [21.1, "38.3", "0.1", "0:21"], [22.1, "38.2", "0.0", "0:22"], [23.1, "38.2", "0.0", "0:23"], [24.1, "38.2", "0.0", "0:24"], [25.1, "38.2", "0.0", "0:25"], [26.1, "38.2", "0.0", "0:26"], [27.1, "38.3", "0.1", "0:27"], [28.1, "38.2", "0.0", "0:28"], [29.1, "38.3", "0.0", "0:29"], [30.1, "39.1", "0.8", "0:30"], [31.1, "43.6", "4.5", "0:31"], [32.1, "48.1", "4.5", "0:32"], [33.1, "52.6", "4.5", "0:33"], [34.1, "57.2", "4.5", "0:34"], [35.1, "61.6", "4.4", "0:35"], [36.1, "66.1", "4.5", "0:36"], [37.1, "70.6", "4.5", "0:37"], [38.1, "75.1", "4.5", "0:38"], [39.1, "79.6", "4.4", "0:39"], [40.1, "84.1", "4.5", "0:40"], [41.1, "88.6", "4.5", "0:41"], [42.1, "93.1", "4.5", "0:42"], [43.1, "97.7", "4.5", "0:43"], [44.1, "102.1", "4.5", "0:44"], [45.1, "106.6", "4.5", "0:45"], [46.1, "111.1", "4.5", "0:46"], [47.1, "115.6", "4.4", "0:47"], [48.1, "120.2", "4.5", "0:48"], [49.1, "124.7", "4.5", "0:49"], [50.1, "129.1", "4.5", "0:50"], [51.1, "133.7", "4.5", "0:51"], [52.1, "138.2", "4.5", "0:52"], [53.1, "141.3", "3.3", "0:53"], [54.1, "141.3", "0.1", "0:54"], [55.1, "141.2", "0.0", "0:55"], [56.1, "141.3", "0.0", "0:56"], [57.1, "141.2", "0.0", "0:57"], [58.1, "141.3", "0.0", "0:58"], [59.1, "141.2", "0.0", "0:59"], [60.1, "141.2", "0.0", "1:00"], [61.1, "141.2", "0.0", "1:01"], [62.1, "141.3", "0.0", "1:02"], [63.1, "141.3", "0.0", "1:03"], [64.1, "141.3", "0.0", "1:04"], [65.1, "141.3", "0.1", "1:05"], [66.1, "141.3", "0.1", "1:06"], [67.1, "141.3", "0.0", "1:07"], [68.1, "141.2", "0.0", "1:08"], [69.1, "141.3", "0.0", "1:09"], [70.1, "141.3", "0.0", "1:10"], [71.1, "141.2", "0.0", "1:11"], [72.1, "141.2", "0.0", "1:12"], [73.1, "141.3", "0.1", "1:13"], [74.1, "141.3", "0.1", "1:14"], [75.1, "141.3", "0.0", "1:15"], [76.1, "141.3", "0.0", "1:16"], [77.1, "141.2", "0.0", "1:17"], [78.1, "141.3", "0.1", "1:18"], [79.1, "141.3", "0.1", "1:19"], [80.1, "141.3", "0.0", "1:20"], [81.1, "141.2", "0.0", "1:21"], [82.1, "142.2", "0.9", "1:22"], [83.1, "146.7", "4.5", "1:23"], [84.1, "151.2", "4.6", "1:24"], [85.1, "155.6", "4.4", "1:25"], [86.1, "160.1", "4.5", "1:26"], [87.1, "164.7", "4.5", "1:27"], [88.1, "169.2", "4.5", "1:28"], [89.1, "173.6", "4.5", "1:29"], [90.1, "178.2", "4.5", "1:30"], [91.1, "182.6", "4.4", "1:31"], [92.1, "187.2", "4.5", "1:32"], [93.1, "191.7", "4.5", "1:33"], [94.1, "196.1", "4.4", "1:34"], [95.1, "200.7", "4.5", "1:35"], [96.1, "205.2", "4.5", "1:36"], [97.1, "209.6", "4.5", "1:37"], [98.1, "214.2", "4.5", "1:38"], [99.1, "218.7", "4.6", "1:39"], [100.1, "220.9", "2.4", "1:40"], [101.1, "221.0", "0.0", "1:41"], [102.1, "220.9", "0.0", "1:42"], [103.1, "220.9", "0.0", "1:43"], [104.1, "220.9", "0.0", "1:44"], [105.1, "221.0", "0.0", "1:45"], [106.1, "220.9", "0.0", "1:46"], [107.1, "220.9", "0.0", "1:47"], [108.1, "220.9", "0.1", "1:48"], [109.1, "220.9", "0.0", "1:49"], [110.1, "221.0", "0.1", "1:50"], [111.1, "220.9", "0.0", "1:51"], [112.1, "220.9", "0.0", "1:52"], [113.1, "221.0", "0.1", "1:53"], [114.1, "221.0", "0.0", "1:54"], [115.1, "220.9", "0.0", "1:55"], [116.1, "220.9", "0.0", "1:56"], [117.1, "221.0", "0.1", "1:57"], [118.1, "220.9", "0.0", "1:58"], [119.1, "220.9", "0.0", "1:59"], [120.1, "220.9", "0.0", "2:00"], [121.1, "220.9", "0.0", "2:01"], [122.1, "220.9", "0.0", "2:02"], [123.1, "220.9", "0.0", "2:03"], [124.1, "220.9", "0.0", "2:04"], [125.1, "221.0", "0.1", "2:05"], [126.1, "220.9", "0.0", "2:06"], [127.1, "221.0", "0.0", "2:07"], [128.1, "220.9", "0.0", "2:08"], [129.1, "221.0", "0.1", "2:09"], [130.1, "221.0", "0.1", "2:10"], [131.1, "220.9", "0.0", "2:11"], [132.1, "221.0", "0.1", "2:12"], [133.1, "220.9", "0.0", "2:13"], [134.1, "220.9", "0.0", "2:14"], [135.1, "220.9", "0.0", "2:15"], [136.1, "220.9", "0.0", "2:16"], [137.1, "220.9", "0.1", "2:17"]], "seen": [[0.5, "0:00 看到水流在中心，液面低"], [6.0, "0:06 看到水流在中心，液面正常"], [14.0, "0:14 看到没有注水，液面正常"], [22.0, "0:22 看到没有注水，液面低"], [25.5, "0:25 看到没有注水，液面低"], [27.0, "0:27 看到没有注水，液面低"], [28.5, "0:28 看到没有注水，液面低"], [33.0, "0:33 看到水流在中心，液面正常"], [36.0, "0:36 看到水流冲到滤纸，液面正常"], [37.0, "0:37 看到水流冲到滤纸，液面正常"], [41.0, "0:41 看到水流冲到滤纸，液面正常"], [46.0, "0:46 看到水流在中心，液面正常"], [50.0, "0:50 看到水流在中心，液面正常"], [57.0, "0:57 看到没有注水，液面正常"], [61.5, "1:01 看到没有注水，液面正常"], [66.5, "1:06 看到没有注水，液面正常"], [69.5, "1:09 看到没有注水，液面高"], [71.0, "1:11 看到没有注水，液面高"], [72.5, "1:12 看到没有注水，液面高"], [74.0, "1:14 看到没有注水，液面高"], [75.5, "1:15 看到没有注水，液面高"], [77.0, "1:17 看到没有注水，液面高"], [78.5, "1:18 看到没有注水，液面高"], [80.0, "1:20 看到没有注水，液面高"], [81.5, "1:21 看到没有注水，液面低"], [83.0, "1:23 看到水流在中心，液面正常"], [87.0, "1:27 看到水流在中心，液面正常"], [90.0, "1:30 看到水流在中心，液面正常"], [94.0, "1:34 看到水流在中心，液面正常"], [98.0, "1:38 看到水流在中心，液面正常"], [104.0, "1:44 看到没有注水，液面正常"], [108.5, "1:48 看到没有注水，液面正常"], [113.5, "1:53 看到没有注水，液面正常"], [121.5, "2:01 看到没有注水，液面正常"], [129.5, "2:09 看到没有注水，液面低"], [130.5, "2:10 看到没有注水，液面低"]]}</script>
 <script>
 const byId = id => document.getElementById(id);
 const data = JSON.parse(byId("data").textContent);
 const plot = byId("plot"), tip = byId("tip");
+const prevBtn = byId("prev-moment"), nextBtn = byId("next-moment"), stepPos = byId("step-pos"), stepper = byId("stepper");
+const whyToggle = byId("why-toggle"), mobileWhy = byId("mobile-why"), mobileWhyDetail = byId("mobile-why-detail");
+const chartCaption = byId("chart-caption");
 const x = s => data.left + (data.right - data.left) * s / data.span;
-let at = 0;
+let at = 0, current = data.opened;
 
 function place(line, s) {
   line.style.display = s === null ? "none" : "";
   line.setAttribute("transform", `translate(${s === null ? 0 : x(s)} 0)`);
 }
 
+function modelNotice(info) {
+  if (info.model) {
+    return `真机：${info.model}（离线规则代答${info.hasImage ? " · 合成画面" : " · 合成数据"}）`;
+  }
+  return "仅秤与计时（离线合成数据 · 无模型调用）";
+}
+
 function show(i) {
-  for (const part of document.querySelectorAll("[data-moment]")) part.hidden = part.dataset.moment !== i;
-  for (const button of document.querySelectorAll(".list button")) button.setAttribute("aria-pressed", button.dataset.show === i);
-  place(byId("cursor"), data.cues[i]);
+  const idx = Math.max(0, Math.min(data.cues.length - 1, Number(i)));
+  const key = String(idx);
+  current = idx;
+  for (const part of document.querySelectorAll("[data-moment]")) part.hidden = part.dataset.moment !== key;
+  for (const button of document.querySelectorAll(".list button")) button.setAttribute("aria-pressed", button.dataset.show === key);
+  for (const hit of document.querySelectorAll("#plot .hit")) hit.classList.toggle("active", hit.dataset.show === key);
+  place(byId("cursor"), data.cues[idx]);
+
+  const total = data.cues.length;
+  stepPos.textContent = `${idx + 1} / ${total}`;
+  const wasPrev = document.activeElement === prevBtn;
+  const wasNext = document.activeElement === nextBtn;
+  prevBtn.disabled = idx === 0;
+  nextBtn.disabled = idx === total - 1;
+  if (wasPrev && prevBtn.disabled) nextBtn.focus();
+  if (wasNext && nextBtn.disabled) prevBtn.focus();
+
+  const info = data.moments[idx];
+  const notice = modelNotice(info);
+  byId("cap-time").textContent = info.time;
+  byId("cap-text").textContent = info.text;
+  byId("cap-rule").textContent = info.rule;
+  byId("cap-meta").textContent = notice;
+  chartCaption.classList.toggle("alert", info.alert);
+
+  byId("m-rule").textContent = info.rule;
+  byId("m-meta").textContent = notice;
+  mobileWhy.classList.toggle("alert", info.alert);
+  const activeWhy = document.querySelector(`.why > div[data-moment="${key}"]`);
+  mobileWhyDetail.innerHTML = activeWhy ? activeWhy.innerHTML : "";
 }
 
 function read(k) {
@@ -1009,6 +1101,32 @@ document.addEventListener("click", event => {
   const target = event.target.closest("[data-show]");
   if (target) show(target.dataset.show);
 });
+prevBtn.addEventListener("click", () => { if (current > 0) show(current - 1); });
+nextBtn.addEventListener("click", () => { if (current < data.cues.length - 1) show(current + 1); });
+stepper.addEventListener("keydown", event => {
+  const step = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: -1e9, End: 1e9}[event.key];
+  if (step) {
+    event.preventDefault();
+    show(current + step);
+  }
+});
+whyToggle.addEventListener("click", () => {
+  const expanded = whyToggle.getAttribute("aria-expanded") === "true";
+  whyToggle.setAttribute("aria-expanded", String(!expanded));
+  whyToggle.textContent = expanded ? "展开详情" : "收起详情";
+  mobileWhyDetail.hidden = expanded;
+});
+plot.addEventListener("keydown", event => {
+  const hit = event.target.closest(".hit[data-show]");
+  if (hit && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    show(hit.dataset.show);
+    return;
+  }
+  if (event.target !== plot) return;
+  const step = {ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10, Home: -1e9, End: 1e9}[event.key];
+  if (step) { event.preventDefault(); read(at + step); }
+});
 for (const kind of ["pointermove", "pointerdown"]) plot.addEventListener(kind, event => {
   const box = plot.getBoundingClientRect();
   const s = ((event.clientX - box.left) / box.width * data.width - data.left) / (data.right - data.left) * data.span;
@@ -1017,10 +1135,7 @@ for (const kind of ["pointermove", "pointerdown"]) plot.addEventListener(kind, e
 plot.addEventListener("pointerleave", away);
 plot.addEventListener("focus", () => read(at));
 plot.addEventListener("blur", away);
-plot.addEventListener("keydown", event => {
-  const step = {ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10, Home: -1e9, End: 1e9}[event.key];
-  if (step) { event.preventDefault(); read(at + step); }
-});
+show(data.opened);
 away();
 </script>
 </body>

@@ -66,10 +66,23 @@ class ShowcaseTest(unittest.TestCase):
         data = json.loads(re.search(r'id="data">(.*?)</script>', self.text)[1])
         moments = [str(i) for i in range(len(data["cues"]))]
         self.assertEqual(sorted(self.page.values("data-moment"), key=int), [i for i in moments for _ in range(2)])
-        self.assertEqual([a["data-show"] for tag, a in self.page.seen if tag == "button"], moments)
+        self.assertEqual([a["data-show"] for tag, a in self.page.seen if tag == "button" and "data-show" in a], moments)
         self.assertLessEqual(set(self.page.values("data-show")), set(moments))
         shown = [a["data-moment"] for _, a in self.page.seen if "data-moment" in a and "hidden" not in a]
         self.assertEqual(shown, [a["data-show"] for _, a in self.page.seen if a.get("aria-pressed") == "true"] * 2)
+        ids = {a["id"]: (tag, a) for tag, a in self.page.seen if "id" in a}
+        for control_id in ("prev-moment", "next-moment", "why-toggle"):
+            self.assertEqual(ids[control_id][0], "button")
+        self.assertIn("step-pos", ids)
+        self.assertEqual(ids["chart-caption"][1].get("aria-live"), "polite")
+        self.assertEqual(ids["mobile-why"][1].get("aria-live"), "polite")
+        hits = [a for tag, a in self.page.seen if tag == "circle" and "hit" in a.get("class", "").split()]
+        self.assertEqual(len(hits), sum(s is not None for s in data["cues"]))
+        for hit in hits:
+            self.assertEqual(hit.get("tabindex"), "0")
+            self.assertEqual(hit.get("role"), "button")
+            self.assertTrue(hit.get("aria-label", "").strip())
+            self.assertIn(hit.get("data-show"), moments)
 
     def test_it_says_what_it_is(self):
         for claim in ("都是合成的", "固定规则代答", "No live model and no PineaCAM hardware was involved", "没指出"):

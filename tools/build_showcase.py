@@ -209,8 +209,9 @@ class Cup:
         for i, (cue, phase, _) in enumerate(self.moments):
             s = self.brew_s(cue.t_ms)
             if s is not None:
+                label = f"{clock(s)} {cue.text}"
                 out.append(f'<circle class="cue{"" if cue.level == "info" else " alert"}" cx="{x(s):.1f}" cy="36" r="5"/>')
-                out.append(f'<circle class="hit" cx="{x(s):.1f}" cy="36" r="12" data-show="{i}"/>')
+                out.append(f'<circle class="hit" cx="{x(s):.1f}" cy="36" r="12" data-show="{i}" tabindex="0" role="button" aria-label="{escape(label)}"/>')
         return "\n".join(out + ["</svg>"])
 
     def numbers(self) -> str:
@@ -279,9 +280,24 @@ def benchmark_parts(result: dict) -> dict[str, str]:
 def build() -> dict[Path, str]:
     """Every generated file and what it should hold."""
     cup = Cup()
-    data = {"width": WIDTH, "left": LEFT, "right": RIGHT, "span": SPAN_S, "cues": [cup.brew_s(cue.t_ms) for cue, *_ in cup.moments],
+    opened = cup.number(OPEN_AT)
+    moment_meta = []
+    for cue, phase, _ in cup.moments:
+        s = cup.brew_s(cue.t_ms)
+        call = cup.call_behind(cue)
+        moment_meta.append({
+            "time": clock(s) if s is not None else PHASES[phase],
+            "phase": PHASES[phase],
+            "text": cue.text,
+            "rule": RULES[cue.code][1],
+            "model": MODELS[call["role"]] if call else "",
+            "hasImage": bool(call and call["role"] in ("vision", "omni", "bed")),
+            "alert": cue.level != "info",
+        })
+    data = {"width": WIDTH, "left": LEFT, "right": RIGHT, "span": SPAN_S, "opened": opened,
+            "cues": [cup.brew_s(cue.t_ms) for cue, *_ in cup.moments], "moments": moment_meta,
             "points": [(s, f"{g:.1f}", f"{f:.1f}", clock(s)) for s, g, f in cup.points()], "seen": [(s, f"{clock(s)} 看到{looked(seen)}") for s, _, seen in cup.looks()]}
-    parts = {"count": str(len(cup.moments)), "screens": cup.screens(), "why": cup.why(), "cues": cup.cues(), "story": cup.story(), "chart": cup.chart(),
+    parts = {"count": str(len(cup.moments)), "opened_pos": f"{opened + 1} / {len(cup.moments)}", "screens": cup.screens(), "why": cup.why(), "cues": cup.cues(), "story": cup.story(), "chart": cup.chart(),
              "numbers": cup.numbers(), "models": cup.models(), "version": __version__, "data": json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")}
     parts |= benchmark_parts(json.loads(RESULT.read_text(encoding="utf-8")))
     page = Path(__file__).with_name("showcase.html").read_text(encoding="utf-8")
