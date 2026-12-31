@@ -21,7 +21,7 @@ from .hal import board
 from .hal.audio import KeywordSpotter, Microphone, Speaker, open_recorder, player, say_command
 from .hal.camera import open_camera, parse_roi
 from .hal.display import HudView, find_font, layout, open_display, render, to_html, to_raster, to_svg
-from .hal.scale import STATUS_URL, StatusPoller, load_replay, open_scale
+from .hal.scale import StatusPoller, load_replay, open_scale
 from .harness import PORT, Toolbox, ToolServer, describe_status, o5_config
 from .models import BeanCard, Phase
 from .providers import ProviderError, get_provider
@@ -304,7 +304,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--format", nargs="+", choices=("svg", "ppm", "png"), default=["svg", "ppm", "png"])
 
     sub = command("fetch-status", fetch_status, "读一次吧台状态接口（只读）")
-    sub.add_argument("--url", default=STATUS_URL)
+    sub.add_argument("--url", default=None)
 
     sub = command("live", live, "真实冲煮")
     scale_options(sub, "poll")

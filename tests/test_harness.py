@@ -114,6 +114,13 @@ class SkillToolsTest(Temporary):
         self.assertEqual((got["scale"]["weight_g"], got["running_brew_id"], got["bean"]["name"], got["recipe"]["stages"][1]["pour_to_g"]), (139, 27, "示例日晒", 140))
         self.assertNotIn("某位", json.dumps(got, ensure_ascii=False))
 
+    def test_default_bar_follows_shared_pour_url(self):
+        with http_server(lambda *_: Reply(status())) as (url, requests), environment(SHARED_POUR_URL=url + "/coffee/"):
+            box = self.box()
+            self.assertEqual(box.bar.url, url + "/coffee/api/status")
+            got = box.call("fetch_bar_status", {})
+        self.assertEqual((got["bean"]["name"], requests[0][:2]), ("示例日晒", ("GET", "/coffee/api/status")))
+
 
 class SkillCommandTest(Temporary):
     def run_skill(self, *args: str, text: str = "") -> tuple[int, dict]:

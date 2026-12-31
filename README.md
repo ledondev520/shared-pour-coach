@@ -183,7 +183,15 @@ python3 -m shared_pour_coach doctor --check-models
 
 - [ ] 每个角色都是“有”。`omni` 可以是“？”，实时模型可能不在列表里。出现“无”就按提示换成服务器真正提供的 ID。
 
-**4. 只接秤**
+**4. 吧台状态和只接秤**
+
+先核对一次吧台状态接口（只读）。若使用本地或测试吧台服务，先在环境变量或 `/root/shared_pour_coach.env` 里设 `SHARED_POUR_URL=http://<地址>`（同时作用于状态读取和笔记写入；显式传 `--url` 或 `--scale poll:URL` 可单独覆盖）：
+
+```bash
+python3 -m shared_pour_coach fetch-status
+```
+
+- [ ] `fetch-status` 返回吧台状态 JSON（包含当前豆子和配方）。如果吧台接口暂时离线或不可达，不必卡住：蓝牙直连模式下终端会记录一次 `[吧台] 状态接口不可用: …`（恢复后会记录 `[吧台] 恢复正常`），称粉和冲煮会继续离线运行并自动退回默认配方。
 
 关掉吧台的 ESP32-S3。从 SSH 运行之前要让首页让出屏幕：
 
@@ -305,7 +313,7 @@ python3 skill/cli.py fetch_bar_status
 
 withkeya.com 的写入接口不需要登录，所以防误写只能靠本机这两道开关。没有打开时，本来要发的内容记在 `runs/outbox.jsonl`。有两样东西从来不发：已有笔记的 `notes`（服务器会覆盖别人写的字）和评论（会触发付费的 AI 回复）。
 
-其他环境变量：`SHARED_POUR_URL`（网站地址）、`SHARED_POUR_SPEAKER` 和 `SHARED_POUR_MIC`（ALSA 设备名）、`SHARED_POUR_CACHE`（预存语音的目录）、`SHARED_POUR_FONT`（HUD 字体）。
+其他环境变量：`SHARED_POUR_URL`（吧台网站地址，同时作用于状态读取和笔记写入，默认 `https://withkeya.com/coffee`）、`SHARED_POUR_SPEAKER` 和 `SHARED_POUR_MIC`（ALSA 设备名）、`SHARED_POUR_CACHE`（预存语音的目录）、`SHARED_POUR_FONT`（HUD 字体）。
 
 ## 已验证和未验证
 

@@ -120,6 +120,15 @@ class StatusCommandTest(unittest.TestCase):
         self.assertNotIn("某位", text)
         self.assertRegex(run("fetch-status", "--url", "http://127.0.0.1:9")[0], "^URLError")
 
+    def test_fetch_status_uses_shared_pour_url_and_url_override(self):
+        with http_server(lambda *_: Reply(status())) as (url, requests):
+            with environment(SHARED_POUR_URL=url + "/coffee/"):
+                code, text = run("fetch-status")
+            self.assertEqual((code, json.loads(text)["bean"]["name"], requests[0][:2]), (0, "示例日晒", ("GET", "/coffee/api/status")))
+            with environment(SHARED_POUR_URL="http://127.0.0.1:9"):
+                code, text = run("fetch-status", "--url", url + "/custom")
+            self.assertEqual((code, json.loads(text)["bean"]["name"], requests[1][:2]), (0, "示例日晒", ("GET", "/custom")))
+
 
 class EvalCommandTest(Temporary):
     def test_eval(self):
@@ -171,6 +180,11 @@ class LiveCommandTest(Temporary):
                 args = cli._parser().parse_args(["live", "--scale", "ble", *extra])
                 scale, bar = cli._open(args)
                 self.assertEqual((args.dry_run, scale.dry_run, bar.mode), (dry, dry, "shared_pour_poll"))
+
+    def test_open_bar_poller_follows_shared_pour_url(self):
+        with driver("bleak", BleakScanner=None, BleakClient=None), environment(SHARED_POUR_URL="http://127.0.0.1:8080/coffee/"):
+            scale, bar = cli._open(cli._parser().parse_args(["live", "--scale", "ble"]))
+            self.assertEqual((scale.mode, bar.url), ("ble_direct", "http://127.0.0.1:8080/coffee/api/status"))
 
     def test_serve_tools(self):
         process = self.start("serve-tools", "--scale", "none", "--port", "0")

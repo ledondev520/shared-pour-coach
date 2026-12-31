@@ -215,6 +215,42 @@ class LiveTest(unittest.TestCase):
         run_live(None, stop=stop, scale=scale, log=self.log.append)
         self.assertEqual(self.log, ["[秤] 秤断开，正在重连", "[秤] 恢复正常"])
 
+    def test_separate_bar_errors_are_logged_on_transitions(self):
+        class Bar:
+            error, status = "状态接口不可用: URLError", None
+
+            def start(self, clock) -> None:
+                pass
+
+            def close(self) -> None:
+                pass
+
+        scale, bar, looks = Scale([], self.events, "ble_direct", 1), Bar(), []
+
+        def stop() -> bool:
+            looks.append(1)
+            if len(looks) == 5:
+                bar.error = ""
+            return len(looks) > 8
+
+        run_live(None, stop=stop, scale=scale, bar=bar, log=self.log.append)
+        self.assertEqual(self.log, ["[吧台] 状态接口不可用: URLError", "[吧台] 恢复正常"])
+
+    def test_shared_scale_and_bar_is_not_double_logged(self):
+        scale = Scale([], self.events, "shared_pour_poll", 1)
+        scale.status = None
+        scale.error = "状态接口不可用: URLError"
+        looks = []
+
+        def stop() -> bool:
+            looks.append(1)
+            if len(looks) == 5:
+                scale.error = ""
+            return len(looks) > 8
+
+        run_live(None, stop=stop, scale=scale, bar=scale, log=self.log.append)
+        self.assertEqual(self.log, ["[秤] 状态接口不可用: URLError", "[秤] 恢复正常"])
+
 
 class ScreenTest(unittest.TestCase):
     def draws(self, cost_s: float, pictures) -> int:

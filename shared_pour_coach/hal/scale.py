@@ -25,7 +25,7 @@ from pathlib import Path
 
 from .. import recipe
 from ..models import BeanCard, ScaleFrame
-from ..net import opener
+from ..net import BAR_URL, bar_url, opener
 from . import clock_ms
 
 DEVICE_PREFIX = "BOOKOO_SC_U"
@@ -36,9 +36,13 @@ STOP_TIMER = bytes.fromhex("030a0500000c")  # both from the manufacturer's publi
 TARE = bytes.fromhex("030a01000008")
 COMMANDS = {STOP_TIMER: "停止计时", TARE: "去皮"}
 
-STATUS_URL = "https://withkeya.com/coffee/api/status"
+STATUS_URL = f"{BAR_URL}/api/status"
 STALE_MS = 30_000  # upstream calls the scale offline after this long
 EVENT_STOP, EVENT_START = 0, 1
+
+
+def status_url() -> str:
+    return bar_url("/api/status")
 
 
 # --- codec -------------------------------------------------------------------------------------
@@ -277,9 +281,9 @@ class StatusPoller(ScaleSource):
 
     mode = "shared_pour_poll"
 
-    def __init__(self, url: str = STATUS_URL, interval_s: float = 1.0) -> None:
+    def __init__(self, url: str | None = None, interval_s: float = 1.0) -> None:
         super().__init__()
-        self.url, self.interval_s = url, interval_s
+        self.url, self.interval_s = url or status_url(), interval_s
         self.status: BarStatus | None = None
         self.last_brew_id: int | None = None  # the brew the server recorded last while we watched
         # The server hands out a guest cookie; keeping it makes one session one visitor.
@@ -354,7 +358,7 @@ def open_scale(spec: str, dry_run: bool = True) -> ScaleSource | None:
     if kind == "ble":
         return BleScale(rest or None, dry_run)
     if kind == "poll":
-        return StatusPoller(rest or STATUS_URL)
+        return StatusPoller(rest or None)
     if kind == "replay" and rest:
         return ReplayScale(load_replay(rest))
     raise ValueError(f"不认识的秤：{spec}")

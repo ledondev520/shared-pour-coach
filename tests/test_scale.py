@@ -5,7 +5,7 @@ from functools import reduce
 from operator import xor
 from pathlib import Path
 
-from support import Reply, driver, http_server, status, wait_until
+from support import Reply, driver, environment, http_server, status, wait_until
 
 from shared_pour_coach.hal.scale import (COMMAND_UUID, STOP_TIMER, TARE, WEIGHT_UUID, BleScale, ReplayScale, StatusPoller, decode, encode_event,
                                          encode_powder, encode_weight, is_scale_name, load_replay, open_scale, parse_status)
@@ -192,6 +192,18 @@ class PollerTest(unittest.TestCase):
     def test_it_cannot_write_to_the_scale(self):
         with self.assertRaisesRegex(RuntimeError, "蓝牙直连"):
             StatusPoller().send(STOP_TIMER)
+
+    def test_url_follows_shared_pour_url_and_explicit_overrides(self):
+        with environment():
+            self.assertEqual(StatusPoller().url, "https://withkeya.com/coffee/api/status")
+            self.assertEqual(open_scale("poll").url, "https://withkeya.com/coffee/api/status")
+        with environment(SHARED_POUR_URL="   "):
+            self.assertEqual(StatusPoller().url, "https://withkeya.com/coffee/api/status")
+        with environment(SHARED_POUR_URL="http://127.0.0.1:8080/coffee/"):
+            self.assertEqual(StatusPoller().url, "http://127.0.0.1:8080/coffee/api/status")
+            self.assertEqual(open_scale("poll").url, "http://127.0.0.1:8080/coffee/api/status")
+            self.assertEqual(StatusPoller("http://127.0.0.1:9/custom").url, "http://127.0.0.1:9/custom")
+            self.assertEqual(open_scale("poll:http://127.0.0.1:9/custom").url, "http://127.0.0.1:9/custom")
 
 
 class ReplaySourceTest(unittest.TestCase):
