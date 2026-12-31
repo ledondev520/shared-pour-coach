@@ -334,8 +334,9 @@ class Cup:
             return " ".join(f"{x(p[0]):.1f},{y(p[index]):.1f}" for p in points)
 
         points, low, high = self.points(), *FLOW_BAND
-        out = [f'<svg id="plot" viewBox="0 0 {WIDTH} 546" tabindex="0" role="slider" aria-label="冲煮时间，用左右方向键移动" aria-valuemin="0" '
-               f'aria-valuemax="{points[-1][0]:.1f}" aria-valuenow="0" aria-valuetext="{clock(0)}">']
+        out = [f'<svg id="plot" viewBox="0 0 {WIDTH} 546" role="group" aria-label="冲煮曲线与提示时间轴">',
+               f'<rect id="plot-scrubber" class="scrubber" x="{LEFT}" y="26" width="{RIGHT - LEFT}" height="486" tabindex="0" role="slider" '
+               f'aria-label="冲煮时间，用左右方向键移动" aria-valuemin="0" aria-valuemax="{points[-1][0]:.1f}" aria-valuenow="0" aria-valuetext="{clock(0)}"/>']
         out += [text(LEFT, 14, "教练开口", kind="name"), text(RIGHT, 14, "● 多模态教练  ◆ 仅秤基线", "end", kind="base-only"),
                 text(LEFT, 76, "注水量（克）", kind="name"), text(LEFT, 298, "流速（克/秒）", kind="name"),
                 text(LEFT, 428, "画面里的液面", kind="name")]

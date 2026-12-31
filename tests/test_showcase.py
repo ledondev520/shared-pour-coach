@@ -83,8 +83,24 @@ class ShowcaseTest(unittest.TestCase):
         for control_id in ("prev-moment", "next-moment", "why-toggle"):
             self.assertEqual(ids[control_id][0], "button")
         self.assertIn("step-pos", ids)
-        self.assertEqual(ids["chart-caption"][1].get("aria-live"), "polite")
-        self.assertEqual(ids["mobile-why"][1].get("aria-live"), "polite")
+        self.assertEqual(ids["plot"][0], "svg")
+        self.assertEqual(ids["plot"][1].get("role"), "group")
+        for forbidden in ("tabindex", "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-valuetext"):
+            self.assertNotIn(forbidden, ids["plot"][1])
+        self.assertEqual(ids["plot-scrubber"][0], "rect")
+        self.assertEqual(ids["plot-scrubber"][1].get("role"), "slider")
+        self.assertEqual(ids["plot-scrubber"][1].get("tabindex"), "0")
+        for attr in ("aria-label", "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-valuetext"):
+            self.assertTrue(ids["plot-scrubber"][1].get(attr, "").strip(), attr)
+        self.assertRegex(self.text, r'<rect id="plot-scrubber"[^>]*/>')
+        scrubber_idx = next(i for i, (_, a) in enumerate(self.page.seen) if a.get("id") == "plot-scrubber")
+        first_hit_idx = next(i for i, (tag, a) in enumerate(self.page.seen) if tag == "circle" and "hit" in a.get("class", "").split())
+        self.assertLess(scrubber_idx, first_hit_idx)
+        live_regions = [(tag, a) for tag, a in self.page.seen if "aria-live" in a]
+        self.assertEqual(sorted(a.get("id") for _, a in live_regions), ["cue-live", "filter-count"])
+        self.assertEqual(ids["cue-live"][1].get("aria-live"), "polite")
+        self.assertEqual(ids["cue-live"][1].get("aria-atomic"), "true")
+        self.assertEqual(ids["filter-count"][1].get("aria-live"), "polite")
         hits = [a for tag, a in self.page.seen if tag == "circle" and "hit" in a.get("class", "").split()]
         self.assertEqual(len(hits), sum(s is not None for s in data["cues"]))
         for hit in hits:
