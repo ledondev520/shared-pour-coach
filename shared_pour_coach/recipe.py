@@ -132,7 +132,7 @@ def adjust(recipe: Recipe, name: str, value: float | None, poured_g: float = 0.0
     done = sum(s.target_g <= poured_g + 2 for s in recipe.stages) if base else 0
     if name == "set_water":
         if value <= base:
-            raise ValueError(f"已经注了 {base:.0f} 克，不能改到 {value:.0f} 克")
+            raise ValueError(f"已经注了 {base:.0f} 克，不能改少")
         if done == len(recipe.stages):
             raise ValueError("水已经注完了，下一杯再改")
         k = (value - base) / (recipe.water_g - base)
@@ -146,7 +146,7 @@ def adjust(recipe: Recipe, name: str, value: float | None, poured_g: float = 0.0
         done += 1  # the pour in progress keeps its target
     rest = count - done
     if done == len(recipe.stages) or rest < 1:
-        raise ValueError(f"已经到第 {done} 段，改不成 {count} 段")
+        raise ValueError(f"已到第{done}段，改不成 {count} 段")
     kept, first = recipe.stages[:done], recipe.stages[done].start_s
     gap = max((recipe.total_s - DRAWDOWN_S - first) / rest, 12.0)
     step = (recipe.water_g - kept[-1].target_g) / rest

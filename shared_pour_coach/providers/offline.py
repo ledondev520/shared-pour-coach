@@ -103,18 +103,18 @@ def _reply(question: str, seen: BrewObservation | None, ctx: dict) -> str:
     if asks(r"液面|水位|太高|level"):
         return {None: "画面看不清，先别急着加水。", "high": "偏高了，停一停再注。", "low": "偏低，可以接着注。", "ok": "液面正常，照这个节奏走。"}[seen and seen.slurry]
     if asks(r"鼓|冒泡|新鲜|bloom"):
-        return {"active": "鼓泡很足，豆子新鲜。", "weak": "鼓泡弱，豆子偏陈，闷蒸到点就走。", "dry_patch": "还有干粉，轻轻补湿。"}.get(
+        return {"active": "鼓泡很足，豆子新鲜。", "weak": "鼓泡弱，豆子偏陈，到点就注。", "dry_patch": "还有干粉，轻轻补湿。"}.get(
             seen.bloom if seen else "", "现在看不出鼓泡。")
     if asks(r"快|慢|水流|流速|flow"):
         flow = ctx.get("flow_gps", 0.0)
-        return f"现在每秒 {flow:.1f} 克，" + ("快了，放细一点。" if flow > 6 else "偏细，可以放开一点。" if 0.5 < flow < 3 else "很稳。" if flow >= 3 else "没有在注水。")
+        return f"每秒{flow:.1f}克，" + ("快了，放细点。" if flow > 6 else "偏细，放开点。" if 0.5 < flow < 3 else "很稳。" if flow >= 3 else "没在注水。")
     if asks(r"下一段|什么时候|能注|可以注|等多久|when|next"):
         if ctx.get("state") in ("rest", "hold"):
-            return f"再等 {ctx.get('wait_s', 0):.0f} 秒，然后注到 {ctx.get('target_g', 0):.0f} 克。"
+            return f"再等{ctx.get('wait_s', 0):.0f}秒，注到{ctx.get('target_g', 0):.0f}克。"
         return "水注完了，等滴滤。" if ctx.get("state") == "drain" else f"现在就注，到 {ctx.get('target_g', 0):.0f} 克。"
     if asks(r"多少|几克|注到|how much|how many"):
-        return f"注到 {ctx.get('target_g', 0):.0f} 克，还差 {left} 克。"
-    return "这个问题要联网模型才能答，先按节奏走。"
+        return f"注到{ctx.get('target_g', 0):.0f}克，还差{left}克。"
+    return "需联网才能答，先按节奏走。"
 
 
 # --- colour analysis ---------------------------------------------------------------------------

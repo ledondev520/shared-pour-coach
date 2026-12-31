@@ -130,4 +130,11 @@ def next_cup(recipe: Recipe, end_s: float, bed: BedReport | None, taste: TasteNo
         pour = "全程稳在每秒 4 克"
     if not grind and not pour:
         return "这杯很稳，照着再来一次"
-    return "下杯" + "，".join(filter(None, (grind, pour)))
+    combined = "下杯" + "，".join(filter(None, (grind, pour)))
+    if len(combined) <= 16:
+        return combined
+    primary = grind or pour
+    if len(primary) > 14:
+        cut = max((i for i, ch in enumerate(primary[:14]) if ch in "，。；、 "), default=-1)
+        primary = primary[:cut] if cut > 0 else primary[:14]
+    return "下杯" + primary

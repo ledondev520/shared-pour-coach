@@ -172,6 +172,17 @@ class MapAdapterTest(unittest.TestCase):
         self.assertEqual((answer.text, answer.said, answer.by), ("液面正常， 照这个节奏走。", "液面高吗", "MiniCPM-V-4.7-1B"))
         self.assertIn('"weight_g": 100.0', requests[0][3]["messages"][1]["content"][1]["text"])
 
+    def test_prompts_and_spoken_enforce_16_char_budget(self):
+        self.assertIn("不超过14字", minicpm_openai.BED_PROMPT)
+        self.assertIn("不超过 16 个字", minicpm_openai.ANSWER_PROMPT)
+        self.assertEqual(minicpm_openai._spoken("液面正常，照这个节奏继续稳稳注水，到点就停。"), "液面正常。")
+        self.assertEqual(minicpm_openai._spoken("先停水，再等五秒，然后继续注水到目标克数。"), "先停水，再等五秒。")
+        self.assertEqual(minicpm_openai._spoken("水流快了，放细一点。后面按节奏稳住就行。"), "水流快了，放细一点。")
+        self.assertEqual(minicpm_openai._spoken("没听清。先停水，等液面降下去再继续注水。"), "没听清。先停水。")
+        hard = minicpm_openai._spoken("这是一个没有任何标点符号的超级长句子用来测试硬上限")
+        self.assertLessEqual(len(hard), 16)
+        self.assertTrue(hard.endswith("。"))
+
     def test_list_models(self):
         with http_server(lambda *_: Reply({"data": [{"id": "b"}, {"id": "a"}]})) as (url, requests):
             self.assertEqual(provider_at(url).list_models(), ["a", "b"])
@@ -205,7 +216,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(parse.action('{"action":"set_water","value":1e300}'), Action("set_water"))
         self.assertEqual(parse.observation('{"confidence":true,"pour":["wall"]}').confidence, 0)
         self.assertEqual(parse.taste('{"taste":"sour_weak","sensory":{"acidity":4,"body":9,"x":1}}', "酸").sensory, {"acidity": 4})
-        self.assertEqual(parse.bed_report('{"flatness":"flat","pour_fix":"' + "长" * 90 + '"}').pour_fix, "长" * 40)
+        self.assertEqual(parse.bed_report('{"flatness":"flat","pour_fix":"' + "长" * 90 + '"}').pour_fix, "长" * 14)
         with self.assertRaises(ProviderError):
             parse.extract_json("没有 JSON {")
 

@@ -323,7 +323,10 @@ class CoachEngine:
             self._enter(Phase.PREP_DOSE, now_ms)
         # Both numbers are spoken, so a cup or rinse water mistaken for the dose is heard at once.
         unusual = not 0.6 <= self.dose.dose_g / planned <= 1.6
-        self.guard.offer("dose", now_ms, f"{'确认一下，' if unusual else ''}粉 {self.dose.dose_g:g} 克，水 {self.recipe.water_g:.0f} 克")
+        text = f"确认：粉{self.dose.dose_g:g}克，水{self.recipe.water_g:.0f}克" if unusual else f"粉 {self.dose.dose_g:g} 克，水 {self.recipe.water_g:.0f} 克"
+        if len(text) > 16:
+            text = f"粉{self.dose.dose_g:g}克，水{self.recipe.water_g:.0f}克"
+        self.guard.offer("dose", now_ms, text)
 
     def _start_brew(self, now_ms: int, timer_ms: int | None) -> None:
         if self.phase is Phase.POST_BREW_REVIEW:
@@ -442,8 +445,9 @@ class CoachEngine:
         if self.dose.dose_g:
             self.recipe = recipes.with_dose(self.recipe, self.dose.dose_g)
         self._read_ms, self._cue = now_ms, None  # "try again" is no longer true
-        details = "，".join(filter(None, (card.name[:14], card.process, self.recipe.temp_c.replace("°C", " 度"))))
-        self.guard.offer("bean", now_ms, f"认出来了，{details}")
+        temp = self.recipe.temp_c.replace("°C", " 度").strip()
+        cue = f"认出来了，水温 {temp}" if temp else "认出来了"
+        self.guard.offer("bean", now_ms, cue if len(cue) <= 16 else f"认出来了，{temp[:11]}")
 
     def _act(self, action: Action, said: str, now_ms: int) -> None:
         early = action.name == "next" and self.phase is Phase.BREWING and self.brew.position(now_ms)[1] != "drain"
@@ -475,7 +479,7 @@ class CoachEngine:
         plan = self.recipe
         self.guard.offer("adjusted", now_ms, {
             "set_water": f"好，总水量 {plan.water_g:.0f} 克", "set_stages": f"好，改成 {len(plan.stages)} 段",
-            "set_temp": f"好，水温 {plan.temp_c}", "set_dose": f"好，粉 {plan.dose_g:g} 克，水 {plan.water_g:.0f} 克"}[action.name])
+            "set_temp": f"好，水温 {plan.temp_c}", "set_dose": f"好，粉{plan.dose_g:g}克，水{plan.water_g:.0f}克"}[action.name])
 
     # --- outputs -------------------------------------------------------------------------------
 
