@@ -19,7 +19,7 @@ from shared_pour_coach.hal import display
 from shared_pour_coach.hal.camera import render_scene
 from shared_pour_coach.hal.display import (HEIGHT, WIDTH, FileDisplay, FramebufferDisplay, HudView, Label, layout, open_display, render, to_html, to_raster,
                                            to_svg)
-from shared_pour_coach.hal.pixels import Raster, read_ppm, text_width
+from shared_pour_coach.hal.pixels import Raster, read_ppm, rgb, text_width
 from shared_pour_coach.models import BeanCard, BedReport, Phase
 
 LONG = BeanCard("一支名字特别特别长的埃塞俄比亚古吉罕贝拉日晒原生种竞标批次 <b>&", "埃塞俄比亚 古吉 罕贝拉 某某处理站", "厌氧日晒低温慢干", "2026-12-18",
@@ -78,6 +78,45 @@ class LayoutTest(unittest.TestCase):
     def test_the_brew_needs_a_plan(self):
         with self.assertRaises(ValueError):
             layout(HudView(Phase.BREWING))
+
+    def test_palette_contrast(self):
+        def luminance(color: str) -> float:
+            channels = [c / 255.0 for c in rgb(color)]
+            linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+        def contrast(fg: str, bg: str) -> float:
+            hi, lo = sorted((luminance(fg), luminance(bg)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+
+        text_pairs = [
+            ("INK/PAPER", display.INK, display.PAPER),
+            ("OLIVE/PAPER", display.OLIVE, display.PAPER),
+            ("MUTED/PAPER", display.MUTED, display.PAPER),
+            ("GREEN/PAPER", display.GREEN, display.PAPER),
+            ("RED/PAPER", display.RED, display.PAPER),
+            ("INK/CARD", display.INK, display.CARD),
+            ("OLIVE/CARD", display.OLIVE, display.CARD),
+            ("MUTED/CARD", display.MUTED, display.CARD),
+            ("GREEN/CARD", display.GREEN, display.CARD),
+            *((f"BANNER[{level}]", ink, fill) for level, (fill, ink) in display.BANNER.items()),
+        ]
+        for name, fg, bg in text_pairs:
+            self.assertGreaterEqual(contrast(fg, bg), 4.5, f"{name} ({fg} on {bg}) = {contrast(fg, bg):.2f}:1")
+
+        indicator_pairs = [
+            ("SAGE/LINE", display.SAGE, display.LINE),
+            ("SAGE/PAPER", display.SAGE, display.PAPER),
+            ("AMBER/LINE", display.AMBER, display.LINE),
+            ("AMBER/PAPER", display.AMBER, display.PAPER),
+            ("GREEN/LINE", display.GREEN, display.LINE),
+            ("GREEN/PAPER", display.GREEN, display.PAPER),
+            ("RED/PAPER", display.RED, display.PAPER),
+            ("OLIVE/LINE", display.OLIVE, display.LINE),
+            ("OLIVE/PAPER", display.OLIVE, display.PAPER),
+        ]
+        for name, fg, bg in indicator_pairs:
+            self.assertGreaterEqual(contrast(fg, bg), 3.0, f"{name} ({fg} on {bg}) = {contrast(fg, bg):.2f}:1")
 
 
 class BackendsTest(unittest.TestCase):

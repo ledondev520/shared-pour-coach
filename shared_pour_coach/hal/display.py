@@ -17,10 +17,10 @@ from ..models import BeanCard, BedReport, FramePacket, Phase, Recipe
 from .pixels import Raster, read_ppm, rgb, text_width
 
 WIDTH, HEIGHT = 640, 480
-PAPER, CARD, LINE, SAGE = "#f3f1e9", "#fffef9", "#dbddd2", "#c9d6c4"
+PAPER, CARD, LINE, SAGE = "#f3f1e9", "#fffef9", "#dbddd2", "#5e7d62"
 INK, OLIVE, MUTED = "#292e25", "#4a5144", "#62665a"
-GREEN, AMBER, RED, WHITE = "#385b43", "#c27d38", "#a1462e", "#fffef9"
-BANNER = {"info": (GREEN, WHITE), "warn": (AMBER, "#201a10"), "stop": (RED, WHITE)}
+GREEN, AMBER, RED, WHITE = "#385b43", "#a6621a", "#a1462e", "#fffef9"
+BANNER = {"info": (GREEN, WHITE), "warn": (AMBER, WHITE), "stop": (RED, WHITE)}
 BANNER_Y = 348
 FLOW_BAND = (3.0, 6.0)  # g/s that keeps the bed undisturbed
 FLOW_MAX = 10.0

@@ -10,8 +10,8 @@
 :root {
   color-scheme: light;
   /* The HUD's own colors. In the charts blue is what the scale measured, green what the picture showed; amber only ever warns. */
-  --paper: #f3f1e9; --card: #fffef9; --line: #dbddd2; --sage: #c9d6c4;
-  --ink: #292e25; --muted: #62665a; --green: #385b43; --amber: #c27d38;
+  --paper: #f3f1e9; --card: #fffef9; --line: #dbddd2; --sage: #5e7d62;
+  --ink: #292e25; --muted: #62665a; --green: #385b43; --amber: #a6621a;
   --scale: #257de0; --camera: #008a17;
   --sans: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
@@ -126,14 +126,14 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <text x="24" y="53.28" font-size="48" fill="#292e25" text-anchor="start" font-weight="700">扫豆袋</text>
 <text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">秤在线 80%</text>
 <rect x="24" y="72" width="352" height="264" rx="12" fill="#dbddd2"/>
-<rect x="32" y="80" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="32" y="80" width="6" height="40" rx="0" fill="#c27d38"/>
-<rect x="328" y="80" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="362" y="80" width="6" height="40" rx="0" fill="#c27d38"/>
-<rect x="32" y="322" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="32" y="288" width="6" height="40" rx="0" fill="#c27d38"/>
-<rect x="328" y="322" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="362" y="288" width="6" height="40" rx="0" fill="#c27d38"/>
+<rect x="32" y="80" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="32" y="80" width="6" height="40" rx="0" fill="#a6621a"/>
+<rect x="328" y="80" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="362" y="80" width="6" height="40" rx="0" fill="#a6621a"/>
+<rect x="32" y="322" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="32" y="288" width="6" height="40" rx="0" fill="#a6621a"/>
+<rect x="328" y="322" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="362" y="288" width="6" height="40" rx="0" fill="#a6621a"/>
 <rect x="0" y="348" width="640" height="132" rx="0" fill="#385b43"/>
 <text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">把豆袋正面放进框里</text>
 </svg></div>
@@ -143,16 +143,16 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">秤在线 80%</text>
 <rect x="24" y="72" width="352" height="264" rx="12" fill="#dbddd2"/>
 <image x="24" y="72" width="352" height="264" preserveAspectRatio="none" href="data:image/png;base64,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"/>
-<rect x="32" y="80" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="32" y="80" width="6" height="40" rx="0" fill="#c27d38"/>
-<rect x="328" y="80" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="362" y="80" width="6" height="40" rx="0" fill="#c27d38"/>
-<rect x="32" y="322" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="32" y="288" width="6" height="40" rx="0" fill="#c27d38"/>
-<rect x="328" y="322" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="362" y="288" width="6" height="40" rx="0" fill="#c27d38"/>
-<rect x="0" y="348" width="640" height="132" rx="0" fill="#c27d38"/>
-<text x="320" y="431.28" font-size="48" fill="#201a10" text-anchor="middle" font-weight="700">没看清，靠近一点再试</text>
+<rect x="32" y="80" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="32" y="80" width="6" height="40" rx="0" fill="#a6621a"/>
+<rect x="328" y="80" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="362" y="80" width="6" height="40" rx="0" fill="#a6621a"/>
+<rect x="32" y="322" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="32" y="288" width="6" height="40" rx="0" fill="#a6621a"/>
+<rect x="328" y="322" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="362" y="288" width="6" height="40" rx="0" fill="#a6621a"/>
+<rect x="0" y="348" width="640" height="132" rx="0" fill="#a6621a"/>
+<text x="320" y="431.28" font-size="48" fill="#fffef9" text-anchor="middle" font-weight="700">没看清，靠近一点再试</text>
 </svg></div>
 <div role="img" aria-label="屏幕：认出来了，古吉 罕贝拉，日晒，90 度" data-moment="2" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
@@ -160,14 +160,14 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <text x="616" y="47.52" font-size="32" fill="#62665a" text-anchor="end">秤在线 80%</text>
 <rect x="24" y="72" width="352" height="264" rx="12" fill="#dbddd2"/>
 <image x="24" y="72" width="352" height="264" preserveAspectRatio="none" href="data:image/png;base64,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"/>
-<rect x="32" y="80" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="32" y="80" width="6" height="40" rx="0" fill="#c27d38"/>
-<rect x="328" y="80" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="362" y="80" width="6" height="40" rx="0" fill="#c27d38"/>
-<rect x="32" y="322" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="32" y="288" width="6" height="40" rx="0" fill="#c27d38"/>
-<rect x="328" y="322" width="40" height="6" rx="0" fill="#c27d38"/>
-<rect x="362" y="288" width="6" height="40" rx="0" fill="#c27d38"/>
+<rect x="32" y="80" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="32" y="80" width="6" height="40" rx="0" fill="#a6621a"/>
+<rect x="328" y="80" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="362" y="80" width="6" height="40" rx="0" fill="#a6621a"/>
+<rect x="32" y="322" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="32" y="288" width="6" height="40" rx="0" fill="#a6621a"/>
+<rect x="328" y="322" width="40" height="6" rx="0" fill="#a6621a"/>
+<rect x="362" y="288" width="6" height="40" rx="0" fill="#a6621a"/>
 <text x="392" y="103.52" font-size="32" fill="#292e25" text-anchor="start" font-weight="700">古吉 罕贝拉</text>
 <text x="392" y="144.64" font-size="24" fill="#4a5144" text-anchor="start">埃塞俄比亚 古吉</text>
 <text x="392" y="178.64" font-size="24" fill="#4a5144" text-anchor="start">日晒</text>
@@ -201,7 +201,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="364" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="256" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4.1</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
@@ -220,7 +220,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="364" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="258" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4.2</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
@@ -240,7 +240,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="364" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="116" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.0</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
@@ -260,7 +260,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="364" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="116" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.0</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
@@ -279,12 +279,12 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="364" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="270" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4.5</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
-<rect x="0" y="348" width="640" height="132" rx="0" fill="#c27d38"/>
-<text x="320" y="437.04" font-size="64" fill="#201a10" text-anchor="middle" font-weight="700">水流偏外，收回中心</text>
+<rect x="0" y="348" width="640" height="132" rx="0" fill="#a6621a"/>
+<text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">水流偏外，收回中心</text>
 </svg></div>
 <div role="img" aria-label="屏幕：快到了，准备收水" data-moment="9" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
@@ -298,7 +298,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="364" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="270" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4.5</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
@@ -318,7 +318,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="401" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="116" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.0</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
@@ -338,12 +338,12 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="401" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="116" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.0</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
-<rect x="0" y="348" width="640" height="132" rx="0" fill="#c27d38"/>
-<text x="320" y="437.04" font-size="64" fill="#201a10" text-anchor="middle" font-weight="700">液面还高，先等等</text>
+<rect x="0" y="348" width="640" height="132" rx="0" fill="#a6621a"/>
+<text x="320" y="437.04" font-size="64" fill="#fffef9" text-anchor="middle" font-weight="700">液面还高，先等等</text>
 </svg></div>
 <div role="img" aria-label="屏幕：第 3 段，注到 220 克" data-moment="12" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="'Noto Sans SC','Source Han Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
 <rect x="0" y="0" width="640" height="480" rx="0" fill="#f3f1e9"/>
@@ -358,7 +358,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="401" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="197" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">2.4</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
@@ -377,7 +377,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="401" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="268" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">4.5</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
@@ -397,7 +397,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="401" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="118" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.1</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
@@ -417,7 +417,7 @@ footer { padding-top: 24px; padding-bottom: 48px; font-size: 14px; color: var(--
 <rect x="401" y="204" width="4" height="40" rx="0" fill="#4a5144"/>
 <text x="24" y="307.52" font-size="32" fill="#4a5144" text-anchor="start">水流</text>
 <rect x="120" y="286" width="340" height="20" rx="10" fill="#dbddd2"/>
-<rect x="222" y="286" width="102" height="20" rx="0" fill="#c9d6c4"/>
+<rect x="222" y="286" width="102" height="20" rx="0" fill="#5e7d62"/>
 <rect x="117" y="272" width="8" height="48" rx="4" fill="#385b43"/>
 <text x="550" y="313.28" font-size="48" fill="#292e25" text-anchor="end" font-weight="700">0.0</text>
 <text x="562" y="312.64" font-size="24" fill="#62665a" text-anchor="start">g/s</text>
