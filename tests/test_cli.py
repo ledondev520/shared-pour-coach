@@ -172,6 +172,25 @@ class LiveCommandTest(Temporary):
                 scale, bar = cli._open(args)
                 self.assertEqual((args.dry_run, scale.dry_run, bar.mode), (dry, dry, "shared_pour_poll"))
 
+    def test_mode_banner_distinguishes_safety_states(self):
+        dry_args = cli._parser().parse_args(["serve-tools", "--scale", "ble"])
+        live_args = cli._parser().parse_args(["serve-tools", "--scale", "ble", "--no-dry-run"])
+        with environment(SHARED_POUR_SYNC_WRITE="1"):
+            dry_text = cli._mode(dry_args)
+            armed_text = cli._mode(live_args)
+        with environment():
+            scale_only_text = cli._mode(live_args)
+        self.assertIn("dry-run", dry_text)
+        self.assertIn("不控制秤", dry_text)
+        self.assertIn("不写线上笔记", dry_text)
+        self.assertIn("会控制秤", scale_only_text)
+        self.assertIn("不写线上笔记", scale_only_text)
+        self.assertIn("SHARED_POUR_SYNC_WRITE=1", scale_only_text)
+        self.assertIn("会控制秤", armed_text)
+        self.assertIn("会写线上笔记", armed_text)
+        self.assertIn("SHARED_POUR_SYNC_WRITE=1", armed_text)
+        self.assertEqual(len({dry_text, scale_only_text, armed_text}), 3)
+
     def test_serve_tools(self):
         process = self.start("serve-tools", "--scale", "none", "--port", "0")
         url = re.search(r"http://127\.0\.0\.1:\d+", process.stdout.readline())[0]

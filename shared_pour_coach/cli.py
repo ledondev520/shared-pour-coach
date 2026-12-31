@@ -209,7 +209,10 @@ def _open(args: argparse.Namespace):
 
 
 def _mode(args: argparse.Namespace) -> str:
-    return f"秤 {args.scale}，" + ("dry-run，不控制秤，不写线上笔记" if args.dry_run else "会控制秤")
+    if args.dry_run:
+        return f"秤 {args.scale}，dry-run，不控制秤，不写线上笔记"
+    writing = f"会写线上笔记（已设 {sync.SWITCH}=1）" if os.environ.get(sync.SWITCH) == "1" else f"不写线上笔记（未设 {sync.SWITCH}=1）"
+    return f"秤 {args.scale}，会控制秤，{writing}"
 
 
 def live(args: argparse.Namespace) -> int:
