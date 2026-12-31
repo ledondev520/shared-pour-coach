@@ -70,9 +70,73 @@ class AdjustTest(unittest.TestCase):
     def test_refusals_can_be_spoken(self):
         for args, why in ((("set_water", 900), "60 到 800"), (("set_water", None), "60 到 800"), (("set_temp", 20), "80 到 100"), (("set_stages", 0), "1 到 12"),
                           (("set_water", 120, 140), "已经注了 140 克"), (("set_dose", 18, 50), "粉量不能再改"), (("set_water", 300, 240), "水已经注完"),
-                          (("set_stages", 1, 139), "改不成 1 段")):
+                          (("set_stages", 1, 139), "改不成 1 段"), (("set_grind", 5), "暂时改不了")):
             with self.assertRaisesRegex(ValueError, why):
                 adjust(self.plan, *args)
+
+    def _assert_valid_stages(self, r):
+        self.assertTrue(r.stages)
+        prev_target, prev_start = 0.0, 0.0
+        for i, s in enumerate(r.stages):
+            self.assertGreater(s.target_g, prev_target, r.stages)
+            self.assertGreater(s.pour_s, 0.0, r.stages)
+            self.assertGreaterEqual(s.start_s, prev_start if i else 0.0, r.stages)
+            prev_target, prev_start = s.target_g, s.start_s
+
+    def test_early_bloom_set_stages_boundaries(self):
+        for poured_g in (5.0, 5.5, 6.0, 6.5):
+            got = adjust(self.plan, "set_stages", 4, poured_g=poured_g, elapsed_s=5.0)
+            self.assertEqual(len(got.stages), 4, poured_g)
+            self._assert_valid_stages(got)
+
+    def test_five_percent_tolerance_recipe_set_water(self):
+        bar = from_status({
+            "dose_g": 18,
+            "water_g": 280,
+            "target_time": "2:30",
+            "steps": ["0:00 注水至 40 克", "0:40 注水至 160 克", "1:20 注水至 290 克"],
+        })
+        self.assertIsNotNone(bar)
+        self.assertEqual((bar.water_g, bar.stages[-1].target_g), (280.0, 290.0))
+        for poured_g in (280.0, 282.0):
+            got = adjust(bar, "set_water", 300, poured_g=poured_g, elapsed_s=110.0)
+            self.assertEqual((got.water_g, got.stages[-1].target_g), (300.0, 300.0), poured_g)
+            self._assert_valid_stages(got)
+        with self.assertRaisesRegex(ValueError, "水已经注完"):
+            adjust(bar, "set_water", 300, poured_g=288.5, elapsed_s=120.0)
+
+    def test_rejects_non_positive_steps_or_durations(self):
+        tight = from_status({
+            "dose_g": 15,
+            "water_g": 240,
+            "target_time": "2:30",
+            "steps": ["0:00 注水至 40 克", "0:40 注水至 238.5 克", "1:20 注水至 240 克"],
+        })
+        with self.assertRaisesRegex(ValueError, "剩余水量不够"):
+            adjust(tight, "set_stages", 12, poured_g=237.5, elapsed_s=70.0)
+        with self.assertRaises(ValueError):
+            adjust(self.plan, "set_water", 138.5, poured_g=138.0, elapsed_s=60.0)
+        with self.assertRaises(ValueError):
+            adjust(self.plan, "set_water", 140.1, poured_g=140.0, elapsed_s=60.0)
+
+    def test_adjust_invariants_across_pour_weights(self):
+        bar = from_status({
+            "dose_g": 18,
+            "water_g": 280,
+            "target_time": "2:30",
+            "steps": ["0:00 注水至 40 克", "0:40 注水至 160 克", "1:20 注水至 290 克"],
+        })
+        for base_recipe in (self.plan, bar):
+            max_g = int(base_recipe.stages[-1].target_g) + 5
+            for half_g in range(0, max_g * 2 + 1):
+                poured_g = half_g / 2
+                for cmd, val in (("set_water", 300), ("set_water", 200), ("set_stages", 4), ("set_stages", 12)):
+                    try:
+                        got = adjust(base_recipe, cmd, val, poured_g=poured_g, elapsed_s=30.0)
+                    except ValueError as err:
+                        self.assertLessEqual(len(str(err)), 16, (cmd, val, poured_g, str(err)))
+                    else:
+                        self._assert_valid_stages(got)
 
 
 class StepWordsTest(unittest.TestCase):

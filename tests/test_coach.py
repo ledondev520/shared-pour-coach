@@ -1,9 +1,11 @@
 import json
 import unittest
+from unittest import mock
 
 import support  # noqa: F401 - sets the import path
 
 from scenarios import BEAN3, THREE, ZH, brew, pours
+from shared_pour_coach import recipe as recipes
 from shared_pour_coach.engine.coach import CoachEngine
 from shared_pour_coach.engine.jobs import ReplayJobs
 from shared_pour_coach.hal.camera import render_scene
@@ -222,6 +224,54 @@ class ModelsDecideTest(unittest.TestCase):
         bench = Bench().run(1).say("总水量改成二百六十克").run(2).say("水量改成 900 克").run(2)
         self.assertEqual(bench.engine.recipe.water_g, 260)
         self.assertEqual([c.text for c in bench.cues], ["好，总水量 260 克", "水量要在 60 到 800 之间"])
+
+    def test_voice_set_stages_during_early_bloom_does_not_crash(self):
+        bench = Bench(Scripted(route=lambda text, facts: Action("set_stages", 4.0))).start().run(1.1, 5.0).run(0.5, 0.0)
+        self.assertAlmostEqual(bench.engine.brew.peak_g, 5.5, delta=0.1)
+        bench.say("改成四段").run(2)
+        self.assertEqual(bench.engine.phase, Phase.BREWING)
+        self.assertEqual(len(bench.engine.recipe.stages), 4)
+        self.assertIn("adjusted", bench.codes())
+        self.assertTrue(all(s.pour_s > 0 for s in bench.engine.recipe.stages))
+
+    def test_voice_set_water_on_five_percent_tolerance_recipe_mid_brew(self):
+        bar = recipes.from_status({
+            "dose_g": 18,
+            "water_g": 280,
+            "target_time": "2:30",
+            "steps": ["0:00 注水至 40 克", "0:40 注水至 160 克", "1:20 注水至 290 克"],
+        })
+        for poured_g in (280.0, 282.0):
+            bench = Bench(Scripted(route=lambda text, facts: Action("set_water", 300.0)), bean=BeanCard("吧台豆", recipe=bar))
+            bench.start().run(1.0, 4.0)
+            bench.engine.brew.peak_g = poured_g
+            bench.engine.brew.weight_g = poured_g
+            bench.say("总水量改成三百克").run(2)
+            self.assertEqual(bench.engine.phase, Phase.BREWING)
+            self.assertEqual((bench.engine.recipe.water_g, bench.engine.recipe.stages[-1].target_g), (300.0, 300.0))
+            self.assertTrue(all(s.pour_s > 0 for s in bench.engine.recipe.stages))
+            self.assertIn("adjusted", bench.codes())
+
+    def test_unknown_set_command_refuses_without_crashing(self):
+        bench = Bench(Scripted(route=lambda text, facts: Action("set_grind", 5.0))).start().run(2, 4)
+        before = bench.engine.recipe
+        bench.say("研磨度改细一点").run(2)
+        self.assertEqual(bench.engine.phase, Phase.BREWING)
+        self.assertEqual(bench.engine.recipe, before)
+        refused = [c for c in bench.cues if c.code == "refused"]
+        self.assertTrue(refused)
+        self.assertLessEqual(len(refused[-1].text), 16)
+
+    def test_unexpected_adjust_error_is_isolated_in_coach_engine(self):
+        bench = Bench(Scripted(route=lambda text, facts: Action("set_stages", 4.0))).start().run(2, 4)
+        before = bench.engine.recipe
+        with mock.patch("shared_pour_coach.engine.coach.recipes.adjust", side_effect=RuntimeError("unexpected")):
+            bench.say("改成四段").run(2)
+        self.assertEqual(bench.engine.phase, Phase.BREWING)
+        self.assertEqual(bench.engine.recipe, before)
+        refused = [c for c in bench.cues if c.code == "refused"]
+        self.assertTrue(refused)
+        self.assertLessEqual(len(refused[-1].text), 16)
 
     def test_a_spoken_command_from_the_omni_model(self):
         reply = Scripted(answer=lambda q, frame, facts, audio=None: Answer("", "加到二百六", Action("set_water", 260.0)))
