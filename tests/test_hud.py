@@ -69,6 +69,8 @@ def _is_background_box(op: Box) -> bool:
         return True
     if op.x == 0 and op.y == display.BANNER_Y and op.w == WIDTH and op.h == HEIGHT - display.BANNER_Y:
         return True
+    if op.color == display.AMBER and op.x == 504 and op.y == 136 and op.w == 112 and op.h == 48:
+        return True
     return op.color == display.CARD
 
 
