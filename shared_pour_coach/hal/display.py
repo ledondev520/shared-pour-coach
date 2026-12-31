@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import html
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -60,6 +61,10 @@ class Picture:
 
 
 Op = Box | Label | Picture
+Measure = Callable[[str, int, bool], float]
+
+_WIDE_LATIN = frozenset("MWmw@%")
+_UPPER_LATIN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ&")
 
 
 @dataclass(frozen=True)
@@ -91,11 +96,48 @@ def clock(seconds: float) -> str:
     return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
 
 
-def wrap(text: str, width: int, size: int, lines: int) -> list[str]:
+def _stroke_width(size: int, bold: bool) -> int:
+    return max(1, size // 48) if bold else 0
+
+
+def stdlib_measure(text: str, size: int, bold: bool = False) -> int:
+    """Unifont width with exact CJK advances and a conservative margin for wide/uppercase Latin."""
+    if not text:
+        return 0
+    extra = sum(6 if c in _WIDE_LATIN else 3 if c in _UPPER_LATIN else 0 for c in text)
+    return text_width(text, size) + (extra * size + 15) // 16 + (2 * _stroke_width(size, True) if bold else 0)
+
+
+def pillow_measure(font_path: str) -> Measure:
+    """Measure rendered text width using Pillow's ImageFont.getbbox(), including bold stroke."""
+    _typeface(font_path, 24)  # verify Pillow and the font file are usable now
+
+    def measure(text: str, size: int, bold: bool = False) -> int:
+        if not text:
+            return 0
+        box = _typeface(font_path, size).getbbox(text, anchor="ls", stroke_width=_stroke_width(size, bold))
+        return (box[2] - box[0]) if box else 0
+
+    return measure
+
+
+def default_measure() -> Measure:
+    """Active backend text measurer: Pillow when a font is available, else the stdlib fallback."""
+    font = find_font()
+    if font:
+        try:
+            return pillow_measure(font)
+        except (ImportError, OSError):
+            pass
+    return stdlib_measure
+
+
+def wrap(text: str, width: int, size: int, lines: int, *, bold: bool = False, measure: Measure | None = None) -> list[str]:
     """Break at the last space or comma if there is one, never before closing punctuation; "…" marks lost text."""
+    measure = measure or default_measure()
     out, line = [], ""
     for char in text:
-        if text_width(line + char, size) > width and char not in "，。、！？；：)）”% ":
+        if measure(line + char, size, bold) > width and char not in "，。、！？；：)）”% ":
             cut = max(line.rfind(" "), line.rfind("，")) + 1 or len(line)
             out.append(line[:cut])
             line = line[cut:]
@@ -103,19 +145,20 @@ def wrap(text: str, width: int, size: int, lines: int) -> list[str]:
     out.append(line)
     if len(out) > lines:
         out = out[:lines]
-        while text_width(out[-1] + "…", size) > width:
+        while out[-1] and measure(out[-1].rstrip() + "…", size, bold) > width:
             out[-1] = out[-1][:-1]
-        out[-1] += "…"
+        out[-1] = out[-1].rstrip() + "…"
     return [s.strip() for s in out]
 
 
-def fit(text: str, width: int, sizes: tuple[int, ...]) -> tuple[str, int]:
+def fit(text: str, width: int, sizes: tuple[int, ...], *, bold: bool = False, measure: Measure | None = None) -> tuple[str, int]:
+    measure = measure or default_measure()
     for size in sizes:
-        if text_width(text, size) <= width:
+        if measure(text, size, bold) <= width:
             return text, size
     size = sizes[-1]
     cut = len(text)
-    while cut and text_width(text[:cut] + "…", size) > width:
+    while cut and measure(text[:cut].rstrip() + "…", size, bold) > width:
         cut -= 1
     return text[:cut].rstrip() + "…", size
 
@@ -124,11 +167,11 @@ def _header(title: str, right: str) -> list[Op]:
     return [Label(24, 12, title, 48, INK, bold=True), Label(616, 20, right, 32, MUTED, "end")]
 
 
-def _banner(view: HudView) -> list[Op]:
+def _banner(view: HudView, measure: Measure) -> list[Op]:
     fill, ink = BANNER[view.level]
     ops: list[Op] = [Box(0, BANNER_Y, WIDTH, HEIGHT - BANNER_Y, fill)]
-    size = next((s for s in (64, 48) if text_width(view.banner, s) <= 592), 48)
-    lines = wrap(view.banner, 592, size, 2)
+    size = next((s for s in (64, 48) if measure(view.banner, s, True) <= 592), 48)
+    lines = wrap(view.banner, 592, size, 2, bold=True, measure=measure)
     top = BANNER_Y + (HEIGHT - BANNER_Y - len(lines) * (size + 8) + 8) // 2
     return ops + [Label(320, top + i * (size + 8), line, size, ink, "middle", True) for i, line in enumerate(lines)]
 
@@ -137,22 +180,22 @@ def recipe_line(recipe: Recipe) -> str:
     return f"{recipe.dose_g:g} g · {recipe.water_g:g} g · 1:{recipe.ratio:.3g} · {recipe.temp_c}"
 
 
-def _idle(view: HudView) -> list[Op]:
+def _idle(view: HudView, measure: Measure) -> list[Op]:
     bean = view.bean or BeanCard(name="还没选豆子")
-    name = wrap(bean.name, 544, 48, 2)
+    name = wrap(bean.name, 544, 48, 2, bold=True, measure=measure)
     ops = _header("分杯教练", view.status) + [Box(24, 76, 592, 252, CARD, 20)]
     ops += [Label(48, 96 + 56 * i, line, 48, INK, bold=True) for i, line in enumerate(name)]
     y = 104 + 56 * len(name)
     for text, size, color in ((" · ".join(filter(None, (bean.origin, bean.process))), 32, OLIVE), (bean.freshness, 24, MUTED)):
         if text and y < 250:
-            ops.append(Label(48, y, *fit(text, 544, (size, 24)), color))
+            ops.append(Label(48, y, *fit(text, 544, (size, 24), measure=measure), color))
             y += size + 12
     if view.recipe:
-        ops += [Box(48, 268, 544, 2, LINE), Label(48, 282, *fit(recipe_line(view.recipe), 544, (32, 24)), GREEN)]
+        ops += [Box(48, 268, 544, 2, LINE), Label(48, 282, *fit(recipe_line(view.recipe), 544, (32, 24), measure=measure), GREEN)]
     return ops
 
 
-def _bean_scan(view: HudView) -> list[Op]:
+def _bean_scan(view: HudView, measure: Measure) -> list[Op]:
     ops = _header("扫豆袋", view.status) + [Box(24, 72, 352, 264, LINE, 12)]
     if view.photo and (raster := photo_raster(view.photo)):
         ops.append(Picture(24, 72, 352, 264, raster))
@@ -160,30 +203,32 @@ def _bean_scan(view: HudView) -> list[Op]:
         ops += [Box(x, y if y < 200 else y + 34, 40, 6, AMBER), Box(x if x < 200 else x + 34, y, 6, 40, AMBER)]
     bean, y = view.bean, 76
     if bean and bean.name:
-        for line in wrap(bean.name, 224, 32, 3):
+        for line in wrap(bean.name, 224, 32, 3, bold=True, measure=measure):
             ops.append(Label(392, y, line, 32, INK, bold=True))
             y += 40
         for text in (bean.origin, bean.process, bean.roast_date and f"烘焙 {bean.roast_date[5:]}"):
             if text and y < 300:
-                ops.append(Label(392, y + 8, *fit(text, 224, (24,)), OLIVE))
+                ops.append(Label(392, y + 8, *fit(text, 224, (24,), measure=measure), OLIVE))
                 y += 34
     return ops
 
 
-def _prep_dose(view: HudView) -> list[Op]:
+def _prep_dose(view: HudView, measure: Measure) -> list[Op]:
     recipe, locked = view.recipe, view.dose_g is not None
     weight = view.dose_g if locked else max(view.weight_g or 0.0, 0.0)
+    dose_text, dose_size = fit(f"{weight:.1f}", 280, (128, 96), bold=True, measure=measure)
+    dose_y = 68 + round((128 - dose_size) * 0.86)
     ops = _header("称粉", view.status) + [
-        Label(304, 68, f"{weight:.1f}", 128, GREEN if locked else INK, "end", True), Label(320, 136, "g", 48, MUTED),
+        Label(304, dose_y, dose_text, dose_size, GREEN if locked else INK, "end", True), Label(320, 136, "g", 48, MUTED),
         Box(24, 216, 592, 24, MUTED, 12), Box(25, 217, 590, 22, LINE, 11),
         Box(24, 216, max(24, round(592 * (1.0 if locked else view.lock))), 24, GREEN if locked else AMBER, 12)]
     if recipe:
         ops += [Label(616, 88, f"{recipe.water_g:g} g 水", 48, INK, "end"),
-                Label(24, 270, *fit(f"1:{recipe.ratio:.3g} · {recipe.temp_c} · {len(recipe.stages)} 段 · {recipe.grind}", 592, (32, 24)), OLIVE)]
+                Label(24, 270, *fit(f"1:{recipe.ratio:.3g} · {recipe.temp_c} · {len(recipe.stages)} 段 · {recipe.grind}", 592, (32, 24), measure=measure), OLIVE)]
     return ops
 
 
-def _brewing(view: HudView) -> list[Op]:
+def _brewing(view: HudView, measure: Measure) -> list[Op]:
     recipe = view.recipe
     stages = recipe.stages
     stage = stages[min(view.stage, len(stages) - 1)]
@@ -230,7 +275,7 @@ def bed_line(bed: BedReport) -> str:
     return " · ".join(WORDS[v] for v in (bed.flatness, bed.wall, bed.fines) if v in WORDS)
 
 
-def _review(view: HudView) -> list[Op]:
+def _review(view: HudView, measure: Measure) -> list[Op]:
     ops = _header("复盘", f"{max(view.weight_g or 0.0, 0.0):.0f} g · {clock(view.timer_s)}")
     for row, (name, score) in enumerate(zip(("闷蒸", "稳流", "收尾"), view.scores or (0, 0, 0))):
         y = 80 + row * 66
@@ -243,16 +288,17 @@ def _review(view: HudView) -> list[Op]:
                 ops += [Box(152 + i * 72, y + 12, 64, 24, MUTED, 6), Box(153 + i * 72, y + 13, 62, 22, LINE, 5)]
         ops.append(Label(616, y, str(score) if score else "–", 48, INK, "end", True))
     if view.bed and bed_line(view.bed):
-        ops.append(Label(24, 290, *fit(bed_line(view.bed), 592, (32, 24)), OLIVE))
+        ops.append(Label(24, 290, *fit(bed_line(view.bed), 592, (32, 24), measure=measure), OLIVE))
     return ops
 
 
-def layout(view: HudView) -> list[Op]:
+def layout(view: HudView, *, measure: Measure | None = None) -> list[Op]:
     if view.phase is Phase.BREWING and view.recipe is None:
         raise ValueError("BREWING needs a recipe")
+    measure = measure or default_measure()
     screen = {Phase.IDLE: _idle, Phase.BEAN_SCAN: _bean_scan, Phase.PREP_DOSE: _prep_dose, Phase.BREWING: _brewing,
               Phase.POST_BREW_REVIEW: _review}[view.phase]
-    return [Box(0, 0, WIDTH, HEIGHT, PAPER)] + screen(view) + _banner(view)
+    return [Box(0, 0, WIDTH, HEIGHT, PAPER)] + screen(view, measure) + _banner(view, measure)
 
 
 @lru_cache(2)  # the same picture stays the same object, so an unchanged screen compares equal
@@ -319,7 +365,7 @@ def find_font() -> str | None:
     return next((p for p in (os.environ.get("SHARED_POUR_FONT", ""), *FONTS) if p and Path(p).is_file()), None)
 
 
-@lru_cache(8)
+@lru_cache(16)
 def _typeface(path: str, size: int):
     from PIL import ImageFont
 
@@ -337,7 +383,7 @@ def to_pillow(ops: list[Op], font_path: str):
             draw.rounded_rectangle((op.x, op.y, op.x + op.w - 1, op.y + op.h - 1), min(op.radius, op.w // 2, op.h // 2), fill=op.color)
         elif isinstance(op, Label):
             draw.text((op.x, op.y + op.size * 0.86), op.text, op.color, _typeface(font_path, op.size),
-                      anchor={"start": "l", "middle": "m", "end": "r"}[op.anchor] + "s", stroke_width=op.size // 48 if op.bold else 0,
+                      anchor={"start": "l", "middle": "m", "end": "r"}[op.anchor] + "s", stroke_width=_stroke_width(op.size, op.bold),
                       stroke_fill=op.color)
         else:
             source = Image.frombytes("RGB", (op.raster.width, op.raster.height), bytes(op.raster.px))
