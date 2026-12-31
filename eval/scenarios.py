@@ -60,6 +60,7 @@ def pours(recipe: Recipe, **changes: dict) -> list[tuple[float, float, float]]:
 
 def brew(recipe: Recipe, script: list[tuple[float, float, float]] | None = None, *, end_s: float | None = None, fresh: float = 0.95,
          drain: float = 1.0, during: tuple = (), gaps: tuple = (), lift: tuple = (), bed: dict | None = None, say: tuple = (),
+         touch: tuple = (), dose_g: float | None = None, rinse: tuple[float, float] | None = None, bed_s: float = 12.0,
          seed: int = 1) -> tuple[list[dict], tuple[Mistake, ...]]:
     """One cup, and the times when its slurry really stood too high.
 
@@ -71,8 +72,13 @@ def brew(recipe: Recipe, script: list[tuple[float, float, float]] | None = None,
     def scale(t_ms: int, timer_ms: int, grams: float, flow: float) -> None:
         out.append({"t": t_ms, "scale": encode_weight(timer_ms, round(grams * 100 + rng.uniform(-6, 6)), round(flow * 100))})
 
+    weighed = recipe.dose_g if dose_g is None else dose_g
     for t in range(0, START_MS, 100):
-        scale(t, 0, recipe.dose_g if 1500 <= t < 4000 else 0.0, 0.0)
+        if rinse is not None:
+            grams = rinse[0] if 500 <= t < 2200 else rinse[1] if 2200 <= t < 3500 else 0.0
+        else:
+            grams = weighed if 1500 <= t < 4000 else 0.0
+        scale(t, 0, grams, 0.0)
     water = cone = 0.0  # grams poured in total, and grams standing in the cone right now
     high: list[list[float]] = []
     for tick in range(round(end_s * 10)):
@@ -101,8 +107,9 @@ def brew(recipe: Recipe, script: list[tuple[float, float, float]] | None = None,
     done = START_MS + round(end_s * 1000)
     out.append({"t": done, "scale": encode_event(0, round(end_s * 1000))})
     bed = {"kind": "bed", "wall": 0.1} | (bed or {})
-    out += [{"t": done + t, "frame": bed} for t in range(500, 12_500, 500)]
+    out += [{"t": done + t, "frame": bed} for t in range(500, round(bed_s * 1000) + 500, 500)]
     out += [{"t": START_MS + round(at_s * 1000), "voice": text} for at_s, text in say]
+    out += [{"t": START_MS + round(at_s * 1000), "touch": action} for at_s, action in touch]
     return sorted(out, key=lambda r: r["t"]), tuple(Mistake("slurry_high", a, b, "camera") for a, b in high if b - a >= 4)
 
 
@@ -131,6 +138,24 @@ def _fields(**truth: str) -> tuple:
     return tuple(("ocr", f"bean.{key}", value) for key, value in truth.items())
 
 
+def aborted_recovery(recipe: Recipe, dose_g: float) -> list[dict]:
+    """Weigh a dose, start and stop the timer after 3 s (aborted), then pour the full cup with the kept dose."""
+    scaled = recipes.with_dose(recipe, dose_g)
+    pre: list[dict] = []
+    for t in range(0, 10_000, 100):
+        if t < 3500:
+            grams, timer = (dose_g if 500 <= t < 2500 else 0.0), 0
+        elif t < 6500:
+            grams, timer = 0.0, t - 3500
+        else:
+            grams, timer = 0.0, 0
+        pre.append({"t": t, "scale": encode_weight(timer, round(grams * 100), 0)})
+    pre.append({"t": 6500, "scale": encode_event(0, 3000)})
+    cup, _ = brew(scaled, pours(scaled))
+    pour_only = [r | {"t": r["t"] - START_MS + 10_000} for r in cup if r["t"] >= START_MS]
+    return sorted(pre + pour_only, key=lambda r: r["t"])
+
+
 def all_scenarios() -> list[Scenario]:
     def cup(id: str, group: str, title: str, script=None, mistakes: tuple = (), checks: tuple = (), outage: bool = False,
             bean: BeanCard = BEAN3, stages: int = 3, **how) -> Scenario:
@@ -142,6 +167,9 @@ def all_scenarios() -> list[Scenario]:
     wall = {"stream": "wall"}
     p2, p3 = THREE.stages[1].start_s, THREE.stages[2].start_s
     s6, s8 = TEN.stages[5].start_s, TEN.stages[7].start_s
+    scaled_18 = recipes.with_dose(THREE, 18.0)
+    scaled_8 = recipes.with_dose(THREE, 8.0)
+    restless_light = tuple((s, s + 3, {"light": 0.65 if (s // 3) % 2 else 1.0}) for s in range(0, 210, 3))
     return [
         three("normal_3_stage", "normal", "三段式，一切正常", bed={"wall": 0.05}),
         three("normal_light_steam", "normal", "三段式，薄蒸汽", during=((0, 150, {"steam": 0.2}),)),
@@ -181,10 +209,40 @@ def all_scenarios() -> list[Scenario]:
         three("hand_passes", "view", "手晃过 2 秒，不该出声", during=((50, 52, {"cover": 0.6}),)),
         three("lights_out", "view", "关灯，画面全黑", checks=(("fallback", "cue:view_lost", "先按秤走"),), during=((60, 150, {"light": 0.04}),)),
         three("one_bad_frame", "view", "单帧误判，不该出声", during=((45, 45.5, wall | {"crater": 0.9}), (20, 20.5, {"dry": 4}))),
-        three("model_outage", "view", "视觉模型整杯不可用", checks=(("fallback", "cue:view_lost", "先按秤走"),), outage=True),
+        three("model_outage", "view", "模型全线不可用",
+              checks=(("fallback", "cue:view_lost", "先按秤走"), ("fallback", "cue:bed_unclear", "按秤复盘"),
+                      ("fallback", "cue:answer", "没听清")),
+              outage=True, say=((45, "现在到哪了？"),)),
+        Scenario("scan_outage", "view", "豆袋识别不可用，退回默认配方",
+                 label(*({"text": ZH} for _ in range(7))), outage=True,
+                 checks=(("fallback", "cue:scan_failed", "默认配方"),)),
+        ten("vision_budget_cap", "view", "画面频繁变化，触发单杯 60 次调用上限",
+            checks=(("fallback", "vision_gate.rejected.budget", (1, 1000)),),
+            during=restless_light, end_s=210),
 
         three("scale_dropout", "scale", "第三段前秤断开 12 秒", None, (Mistake("scale_lost", 68, 82, "scale"),), gaps=((68, 82),)),
         three("swirl", "scale", "中途提起滤杯晃 3 秒，不算结束", checks=(("fallback", "brew.timer_ms", (149_000, 151_000)),), lift=((57, 60),)),
+        three("prep_prompt", "scale", "点开始进入称粉，再称粉冲煮",
+              checks=(("decision", "cue:prep", "放好粉"), ("decision", "dose.g", 15.0)),
+              touch=((-5.5, "start"),)),
+        three("dose_scaled", "scale", "称粉 18 克，按比例换算水量", pours(scaled_18),
+              checks=(("decision", "dose.g", 18.0), ("decision", "recipe.water_g", 288.0), ("decision", "cue:dose", "粉 18 克，水 288 克")),
+              dose_g=18.0),
+        three("dose_unusual", "scale", "粉量偏离配方，口头确认", pours(scaled_8),
+              checks=(("decision", "dose.g", 8.0), ("decision", "cue:dose", "确认一下")),
+              dose_g=8.0),
+        three("rinse_rollback", "scale", "冲滤纸超过 55 克，撤销误锁粉量",
+              checks=(("decision", "dose.source", "recipe"), ("decision", "dose.g", (14.8, 15.2))),
+              rinse=(15.0, 80.0)),
+        three("lift_finish", "scale", "滴完提起滤杯，自动结束",
+              checks=(("decision", "brew.reason", "lift"), ("decision", "brew.timer_ms", (135_000, 138_000))),
+              lift=((135, 140),)),
+        Scenario("aborted_timer_recovery", "scale", "误触计时 3 秒停表，保留粉量重来",
+                 aborted_recovery(THREE, 16.0), BEAN3, stages=3,
+                 checks=(("fallback", "cue:aborted", "准备好再开始"), ("decision", "dose.g", 16.0), ("decision", "recipe.water_g", 256.0))),
+        three("cancel_mid_brew", "scale", "冲到一半取消，保留审计记录",
+              checks=(("decision", "brew.reason", "cancelled"), ("command", "cue:cancelled", "已取消")),
+              touch=((45, "cancel"),), end_s=50, stages=2),
 
         Scenario("label_zh", "label", "中文豆袋", label({"text": ZH}), checks=_fields(
             name="古吉 罕贝拉", origin="埃塞俄比亚 古吉", process="日晒", roast_date="2026-12-18", notes="蓝莓、可可、红茶")),
@@ -202,6 +260,9 @@ def all_scenarios() -> list[Scenario]:
               drain=0.6, bed={"mud": 0.95}, end_s=185),
         three("bed_crater", "bed", "中心被冲出坑", checks=(("bed", "bed.flatness", "crater"), ("advice", "next_cup", "绕小圈")), bed={"crater": 0.9}),
         three("bed_high_wall", "bed", "挂壁多", checks=(("bed", "bed.wall", "high"), ("advice", "next_cup", "收在中心")), bed={"wall": 0.9}),
+        three("silent_review", "bed", "冲完不说话，25 秒后自动给建议",
+              checks=(("advice", "cue:ask_taste", "酸、苦还是刚好"), ("advice", "cue:result", "拍平")),
+              bed={"tilt": 1.0}, bed_s=32.0),
 
         three("ask_amount", "voice", "问这段注到多少", checks=(("answer", "cue:answer", "139"),), say=((p2 + 5, "教练，这段要注到多少克？"),)),
         three("ask_level", "voice", "问液面，必须看画面", pours(THREE, p2={"flow": 6}), checks=(("answer", "cue:answer", "偏高"),), drain=0.25, say=((p2 + 14, "液面是不是太高了？"),)),
@@ -211,8 +272,24 @@ def all_scenarios() -> list[Scenario]:
             checks=(("command", "cue:stage", "第 3 段"), ("command", "brew.pours.#", 3)), stages=3, say=((-1.5, "帮我切换到三段式"),)),
         three("refuse_bad_water", "voice", "离谱的水量要拒绝", checks=(("command", "recipe.water_g", 240.0), ("command", "cue:refused", "60 到 800")),
               say=((12, "把水量改成 900 克"),)),
+        three("refuse_mid_brew_dose", "voice", "冲煮中拒绝改粉量",
+              checks=(("command", "recipe.dose_g", 15.0), ("command", "cue:refused", "粉量不能再改")),
+              say=((45, "粉量改成 18 克"),)),
+        three("refuse_early_next", "voice", "水没注完拒绝语音结束",
+              checks=(("command", "cue:refused", "水还没注完"), ("decision", "brew.reason", "stop")),
+              say=((45, "下一步"),)),
         three("taste_sour", "voice", "说出口感，得到下一杯建议", checks=(("taste", "taste.verdict", "sour_weak"), ("advice", "next_cup", "细半格")),
               say=((158, "有点酸，水感比较重"),)),
+        three("taste_sour_clogged", "voice", "细粉堵塞又偏酸，改水温不改研磨",
+              checks=(("bed", "bed.fines", "clogged"), ("taste", "taste.verdict", "sour_weak"),
+                      ("advice", "next_cup", "水温加 1 度，研磨先别动"), ("advice", "cue:result", "水温加 1 度")),
+              drain=0.6, bed={"mud": 0.95}, end_s=185, say=((193, "有点酸，水感比较重"),)),
+        three("taste_negated_balanced", "voice", "否定词口感：不酸不苦挺甜的",
+              checks=(("taste", "taste.verdict", "balanced"), ("advice", "next_cup", "照着再来一次")),
+              say=((158, "不酸不苦，挺甜的"),)),
+        three("taste_negated_bitter", "voice", "否定词加苦涩：不太酸有点苦涩",
+              checks=(("taste", "taste.verdict", "bitter_astringent"), ("advice", "next_cup", "粗半格")),
+              say=((158, "不太酸，有点苦涩"),)),
     ]
 
 

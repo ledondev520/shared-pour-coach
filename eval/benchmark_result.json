@@ -4,7 +4,7 @@
  "synthetic": true,
  "live_hardware": false,
  "provider": "offline",
- "scenario_count": 42,
+ "scenario_count": 57,
  "summary": {
   "baseline": {
    "mistakes": {
@@ -15,19 +15,19 @@
     },
     "camera": {
      "caught": 0,
-     "total": 15,
+     "total": 16,
      "median_delay_s": null
     }
    },
    "problem_cues": 8,
    "false_alarms": 3,
    "stages_announced": {
-    "done": 125,
-    "total": 125
+    "done": 173,
+    "total": 173
    },
    "spoken_per_min": {
     "median": 2.8,
-    "max": 3.7
+    "max": 5.3
    }
   },
   "coach": {
@@ -38,59 +38,64 @@
      "median_delay_s": 1.9
     },
     "camera": {
-     "caught": 13,
-     "total": 15,
-     "median_delay_s": 3.1
+     "caught": 14,
+     "total": 16,
+     "median_delay_s": 3.0
     }
    },
-   "problem_cues": 25,
+   "problem_cues": 26,
    "false_alarms": 0,
    "stages_announced": {
-    "done": 125,
-    "total": 125
+    "done": 173,
+    "total": 173
    },
    "spoken_per_min": {
     "median": 3.6,
-    "max": 4.7
+    "max": 5.3
    },
    "skills": {
     "advice": {
-     "passed": 5,
-     "total": 5
+     "passed": 11,
+     "total": 11
     },
     "answer": {
      "passed": 2,
      "total": 2
     },
     "bed": {
-     "passed": 4,
-     "total": 4
-    },
-    "command": {
-     "passed": 6,
-     "total": 6
-    },
-    "decision": {
-     "passed": 1,
-     "total": 1
-    },
-    "fallback": {
      "passed": 5,
      "total": 5
+    },
+    "command": {
+     "passed": 10,
+     "total": 10
+    },
+    "decision": {
+     "passed": 16,
+     "total": 16
+    },
+    "fallback": {
+     "passed": 10,
+     "total": 10
     },
     "ocr": {
      "passed": 21,
      "total": 21
     },
     "taste": {
-     "passed": 1,
-     "total": 1
+     "passed": 4,
+     "total": 4
     }
    },
    "vision_gate": {
-    "frames": 11383,
-    "calls": 1259,
+    "frames": 15522,
+    "calls": 1728,
     "share": 0.111
+   },
+   "policy_coverage": {
+    "emitted": 31,
+    "total": 31,
+    "missing": []
    }
   }
  },
@@ -1061,7 +1066,7 @@
   {
    "id": "model_outage",
    "group": "view",
-   "title": "视觉模型整杯不可用",
+   "title": "模型全线不可用",
    "baseline": {
     "said": [],
     "caught": [],
@@ -1074,11 +1079,21 @@
     "caught": [],
     "false_alarms": [],
     "stages_announced": 3,
-    "spoken_per_min": 3.6,
+    "spoken_per_min": 4.0,
     "checks": [
      {
       "skill": "fallback",
       "what": "cue:view_lost",
+      "ok": true
+     },
+     {
+      "skill": "fallback",
+      "what": "cue:bed_unclear",
+      "ok": true
+     },
+     {
+      "skill": "fallback",
+      "what": "cue:answer",
       "ok": true
      }
     ],
@@ -1088,6 +1103,64 @@
       "motion": 20,
       "cadence": 5,
       "boundary": 6
+     }
+    }
+   }
+  },
+  {
+   "id": "scan_outage",
+   "group": "view",
+   "title": "豆袋识别不可用，退回默认配方",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 0,
+    "checks": [
+     {
+      "skill": "fallback",
+      "what": "cue:scan_failed",
+      "ok": true
+     }
+    ],
+    "vision": null
+   }
+  },
+  {
+   "id": "vision_budget_cap",
+   "group": "view",
+   "title": "画面频繁变化，触发单杯 60 次调用上限",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 10,
+    "spoken_per_min": 3.1
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 10,
+    "spoken_per_min": 3.1,
+    "checks": [
+     {
+      "skill": "fallback",
+      "what": "vision_gate.rejected.budget",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 419,
+     "calls": {
+      "motion": 33,
+      "boundary": 27
      }
     }
    }
@@ -1168,6 +1241,295 @@
       "cadence": 5,
       "boundary": 6,
       "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "prep_prompt",
+   "group": "scale",
+   "title": "点开始进入称粉，再称粉冲煮",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "decision",
+      "what": "cue:prep",
+      "ok": true
+     },
+     {
+      "skill": "decision",
+      "what": "dose.g",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "dose_scaled",
+   "group": "scale",
+   "title": "称粉 18 克，按比例换算水量",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "decision",
+      "what": "dose.g",
+      "ok": true
+     },
+     {
+      "skill": "decision",
+      "what": "recipe.water_g",
+      "ok": true
+     },
+     {
+      "skill": "decision",
+      "what": "cue:dose",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 25,
+      "cadence": 3,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "dose_unusual",
+   "group": "scale",
+   "title": "粉量偏离配方，口头确认",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.4
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8,
+    "checks": [
+     {
+      "skill": "decision",
+      "what": "dose.g",
+      "ok": true
+     },
+     {
+      "skill": "decision",
+      "what": "cue:dose",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 8,
+      "cadence": 13,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "rinse_rollback",
+   "group": "scale",
+   "title": "冲滤纸超过 55 克，撤销误锁粉量",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "decision",
+      "what": "dose.source",
+      "ok": true
+     },
+     {
+      "skill": "decision",
+      "what": "dose.g",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "lift_finish",
+   "group": "scale",
+   "title": "滴完提起滤杯，自动结束",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.5
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 4.0,
+    "checks": [
+     {
+      "skill": "decision",
+      "what": "brew.reason",
+      "ok": true
+     },
+     {
+      "skill": "decision",
+      "what": "brew.timer_ms",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 272,
+     "calls": {
+      "motion": 20,
+      "cadence": 4,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "aborted_timer_recovery",
+   "group": "scale",
+   "title": "误触计时 3 秒停表，保留粉量重来",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [
+     {
+      "skill": "fallback",
+      "what": "cue:aborted",
+      "ok": true
+     },
+     {
+      "skill": "decision",
+      "what": "dose.g",
+      "ok": true
+     },
+     {
+      "skill": "decision",
+      "what": "recipe.water_g",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 24,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "cancel_mid_brew",
+   "group": "scale",
+   "title": "冲到一半取消，保留审计记录",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 2,
+    "spoken_per_min": 5.3
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 2,
+    "spoken_per_min": 5.3,
+    "checks": [
+     {
+      "skill": "decision",
+      "what": "brew.reason",
+      "ok": true
+     },
+     {
+      "skill": "command",
+      "what": "cue:cancelled",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 89,
+     "calls": {
+      "motion": 5,
+      "cadence": 2,
+      "boundary": 3
      }
     }
    }
@@ -1552,6 +1914,46 @@
    }
   },
   {
+   "id": "silent_review",
+   "group": "bed",
+   "title": "冲完不说话，25 秒后自动给建议",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "advice",
+      "what": "cue:ask_taste",
+      "ok": true
+     },
+     {
+      "skill": "advice",
+      "what": "cue:result",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
    "id": "ask_amount",
    "group": "voice",
    "title": "问这段注到多少",
@@ -1766,9 +2168,233 @@
    }
   },
   {
+   "id": "refuse_mid_brew_dose",
+   "group": "voice",
+   "title": "冲煮中拒绝改粉量",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [
+     {
+      "skill": "command",
+      "what": "recipe.dose_g",
+      "ok": true
+     },
+     {
+      "skill": "command",
+      "what": "cue:refused",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "refuse_early_next",
+   "group": "voice",
+   "title": "水没注完拒绝语音结束",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.6,
+    "checks": [
+     {
+      "skill": "command",
+      "what": "cue:refused",
+      "ok": true
+     },
+     {
+      "skill": "decision",
+      "what": "brew.reason",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
    "id": "taste_sour",
    "group": "voice",
    "title": "说出口感，得到下一杯建议",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "taste",
+      "what": "taste.verdict",
+      "ok": true
+     },
+     {
+      "skill": "advice",
+      "what": "next_cup",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "taste_sour_clogged",
+   "group": "voice",
+   "title": "细粉堵塞又偏酸，改水温不改研磨",
+   "baseline": {
+    "said": [],
+    "caught": [
+     {
+      "mistake": "slurry_high",
+      "seen_by": "camera",
+      "delay_s": null
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.3
+   },
+   "coach": {
+    "said": [
+     "91.5s slurry_high"
+    ],
+    "caught": [
+     {
+      "mistake": "slurry_high",
+      "seen_by": "camera",
+      "delay_s": 2.7
+     }
+    ],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.9,
+    "checks": [
+     {
+      "skill": "bed",
+      "what": "bed.fines",
+      "ok": true
+     },
+     {
+      "skill": "taste",
+      "what": "taste.verdict",
+      "ok": true
+     },
+     {
+      "skill": "advice",
+      "what": "next_cup",
+      "ok": true
+     },
+     {
+      "skill": "advice",
+      "what": "cue:result",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 369,
+     "calls": {
+      "motion": 30,
+      "cadence": 7,
+      "boundary": 6,
+      "confirm": 2
+     }
+    }
+   }
+  },
+  {
+   "id": "taste_negated_balanced",
+   "group": "voice",
+   "title": "否定词口感：不酸不苦挺甜的",
+   "baseline": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 2.8
+   },
+   "coach": {
+    "said": [],
+    "caught": [],
+    "false_alarms": [],
+    "stages_announced": 3,
+    "spoken_per_min": 3.2,
+    "checks": [
+     {
+      "skill": "taste",
+      "what": "taste.verdict",
+      "ok": true
+     },
+     {
+      "skill": "advice",
+      "what": "next_cup",
+      "ok": true
+     }
+    ],
+    "vision": {
+     "frames": 299,
+     "calls": {
+      "motion": 20,
+      "cadence": 5,
+      "boundary": 6,
+      "confirm": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "taste_negated_bitter",
+   "group": "voice",
+   "title": "否定词加苦涩：不太酸有点苦涩",
    "baseline": {
     "said": [],
     "caught": [],

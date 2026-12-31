@@ -35,6 +35,15 @@ class Outage(OfflineProvider):
     def observe(self, frame, context):
         raise ProviderError("模拟视觉模型不可用")
 
+    def review_bed(self, frame, context):
+        raise ProviderError("模拟粉床模型不可用")
+
+    def scan_bean(self, frame):
+        raise ProviderError("模拟豆袋识别不可用")
+
+    def route(self, text, context):
+        raise ProviderError("模拟语音路由不可用")
+
 
 def look_up(path: str, outcome: dict, cues: list) -> object:
     """`cue:CODE` is everything said under that code, `a.b` a field of the audit trail, `a.#` a length."""
@@ -102,6 +111,8 @@ def summarise(runs: list[tuple[Scenario, dict]]) -> dict:
         gates = [r["vision"] for _, r in runs if r.get("vision")]
         frames, calls = sum(g["frames"] for g in gates), sum(sum(g["calls"].values()) for g in gates)
         out["vision_gate"] = {"frames": frames, "calls": calls, "share": round(calls / frames, 3)}
+        emitted = {c.code for _, r in runs for c in r["_cues"] if c.code in POLICIES}
+        out["policy_coverage"] = {"emitted": len(emitted), "total": len(POLICIES), "missing": sorted(POLICIES.keys() - emitted)}
     return out
 
 
@@ -139,9 +150,11 @@ def faults(item: dict, system: str) -> list[str]:
 
 def report(result: dict) -> str:
     coach = result["summary"]["coach"]
-    gate = coach["vision_gate"]
+    gate, cov = coach["vision_gate"], coach["policy_coverage"]
     lines = ["\t".join(row) for row in [("指标", *SYSTEMS.values()), *rows(result)]]
+    missing = f"（未触发：{', '.join(cov['missing'])}）" if cov["missing"] else ""
     lines += ["", f"视觉调用：{gate['frames']} 帧里送出 {gate['calls']} 帧（{gate['share']:.0%}）",
+              f"策略覆盖：{cov['emitted']}/{cov['total']}{missing}",
               "功能检查：" + "，".join(f"{skill} {v['passed']}/{v['total']}" for skill, v in coach["skills"].items())]
     lines += [f"  {item['id']} [{title}] " + "，".join(bad) for item in result["scenarios"] for system, title in SYSTEMS.items() if (bad := faults(item, system))]
     return "\n".join([f"{result['scenario_count']} 个合成场景", *lines, "", result["note"]])
