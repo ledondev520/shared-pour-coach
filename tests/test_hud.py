@@ -33,6 +33,9 @@ LONG = BeanCard("一支名字特别特别长的埃塞俄比亚古吉罕贝拉日
 EN_BEAN = BeanCard("ETHIOPIA GUJI HAMBELA", "ETHIOPIA GUJI", "ANAEROBIC NATURAL", "2026-12-18",
                    freshness="PEAK WINDOW · 12 CUPS LEFT", recipe=THREE)
 PHOTO = render_scene({"kind": "bag", "text": ZH}, 0)
+BATCH_1000 = replace(THREE, dose_g=40.0, water_g=1000.0,
+                     stages=tuple(replace(s, target_g=round(s.target_g * 1000.0 / THREE.water_g)) for s in THREE.stages))
+BATCH_1125 = recipes.with_dose(BATCH_1000, 45.0)
 VIEWS = {
     "idle": HudView(Phase.IDLE, "说“开始冲煮”", bean=BEAN3, recipe=THREE, status="秤在线 60%"),
     "idle_empty": HudView(Phase.IDLE, "点屏幕开始", status="秤未连接"),
@@ -46,13 +49,21 @@ VIEWS = {
     "dose_heavy": HudView(Phase.PREP_DOSE, "HOLD STEADY", recipe=replace(TEN, dose_g=102.5, water_g=1640), weight_g=102.5, lock=0.6, status="Scale 60%"),
     "dose_heavy_locked": HudView(Phase.PREP_DOSE, "DOSE LOCKED 120.0 g", recipe=replace(TEN, dose_g=120.0, water_g=1920), dose_g=120.0, status="Scale 60%"),
     "dose_max": HudView(Phase.PREP_DOSE, "BATCH DOSE", recipe=replace(TEN, dose_g=999.9, water_g=15998), dose_g=999.9, status="Scale 60%"),
+    "dose_1000": HudView(Phase.PREP_DOSE, "放好粉，稳住一秒", recipe=BATCH_1000, weight_g=1000.0, lock=0.5, status="秤在线 60%"),
+    "dose_1050": HudView(Phase.PREP_DOSE, "放好粉，稳住一秒", recipe=BATCH_1125, weight_g=1050.5, lock=0.5, status="秤在线 60%"),
     "pour": HudView(Phase.BREWING, "水流偏外，收回中心", "warn", recipe=THREE, weight_g=101.2, flow_gps=4.6, timer_s=48, stage=1),
     "pour_en_warn": HudView(Phase.BREWING, "SLOW DOWN! FLOW RATE TOO", "warn", recipe=THREE, weight_g=101.2, flow_gps=8.5, timer_s=48, stage=1),
+    "pour_1000": HudView(Phase.BREWING, "保持稳流，收在中心", recipe=BATCH_1000, weight_g=1000.0, flow_gps=4.8, timer_s=125, stage=2),
+    "pour_1125": HudView(Phase.BREWING, "保持稳流，收在中心", recipe=BATCH_1125, weight_g=1125.0, flow_gps=4.5, timer_s=140, stage=2),
     "fast": HudView(Phase.BREWING, "停，水多了", "stop", recipe=TEN, weight_g=612.0, flow_gps=19.6, timer_s=599, stage=9),
     "rest": HudView(Phase.BREWING, "停水，等下一段", recipe=TEN, weight_g=114, timer_s=70, stage=4, state="rest", wait_s=12),
     "hold": HudView(Phase.BREWING, "液面还高，先等等", "warn", recipe=THREE, weight_g=139, timer_s=75, stage=2, state="hold", wait_s=2),
+    "hold_1000": HudView(Phase.BREWING, "液面还高，先等等", "warn", recipe=BATCH_1000, weight_g=1000.0, timer_s=125, stage=2, state="hold", wait_s=2),
+    "hold_1125": HudView(Phase.BREWING, "液面还高，先等等", "warn", recipe=BATCH_1125, weight_g=1125.0, timer_s=140, stage=2, state="hold", wait_s=2),
     "hold_blind": HudView(Phase.BREWING, "液面还高，先等等", "warn", recipe=THREE, weight_g=None, timer_s=75, stage=2, state="hold", wait_s=2),
     "drain": HudView(Phase.BREWING, "等它滴完", recipe=THREE, weight_g=240, timer_s=130, stage=2, state="drain"),
+    "drain_1000": HudView(Phase.BREWING, "等它滴完", recipe=BATCH_1000, weight_g=1000.0, timer_s=160, stage=2, state="drain"),
+    "drain_1125": HudView(Phase.BREWING, "等它滴完", recipe=BATCH_1125, weight_g=1125.0, timer_s=175, stage=2, state="drain"),
     "blind": HudView(Phase.BREWING, "秤断开了，先按时间走", "warn", recipe=THREE, timer_s=20),
     "review": HudView(Phase.POST_BREW_REVIEW, "下杯研磨细半格，水流收在中心", recipe=THREE, weight_g=240, timer_s=151, scores=(5, 2, 1),
                       bed=BedReport("tilted", "high", "clogged", confidence=0.9)),
@@ -183,16 +194,30 @@ class LayoutTest(unittest.TestCase):
             self.assertIs(display.default_measure(), display.stdlib_measure)
 
     def test_heavy_dose_fits_inside_left_margin(self):
-        for name, expected_size in (("dose", 128), ("dose_locked", 128), ("dose_heavy", 96), ("dose_heavy_locked", 96), ("dose_max", 96)):
+        cases = (
+            ("dose", 128, "12.3"),
+            ("dose_locked", 128, "44.9"),
+            ("dose_heavy", 96, "102.5"),
+            ("dose_heavy_locked", 96, "120.0"),
+            ("dose_max", 96, "999.9"),
+            ("dose_1000", 80, "1000.0"),
+            ("dose_1050", 80, "1050.5"),
+        )
+        for name, expected_size, expected_text in cases:
             for measure in (None, display.stdlib_measure):
                 ops = layout(VIEWS[name], measure=measure)
                 dose = next(op for op in ops if isinstance(op, Label) and op.x == 304 and op.anchor == "end")
-                if measure is display.stdlib_measure or expected_size == 96:
+                self.assertEqual(dose.text, expected_text, (name, measure))
+                self.assertNotIn("…", dose.text, (name, measure))
+                if measure is display.stdlib_measure or expected_size < 128:
                     self.assertEqual(dose.size, expected_size, (name, measure))
                 else:
                     self.assertIn(dose.size, (128, 96), (name, measure))
+                self.assertEqual(dose.y, 68 + round((128 - dose.size) * 0.86), (name, measure))
                 left = display._left(dose, text_width(dose.text, dose.size))
                 self.assertGreaterEqual(left, 24, (name, dose))
+                unit = next(op for op in ops if isinstance(op, Label) and op.text == "g" and op.y == 136)
+                self.assertEqual(unit.x, 320, (name, measure))
                 svg = ElementTree.fromstring(to_svg(ops))
                 svg_dose = next(el for el in svg.iter("{http://www.w3.org/2000/svg}text") if el.text == dose.text)
                 self.assertEqual(svg_dose.get("font-size"), str(dose.size), name)
@@ -202,6 +227,73 @@ class LayoutTest(unittest.TestCase):
             for y in range(68, 200):
                 row = bytes(raster.px[y * WIDTH * 3:(y * WIDTH + 24) * 3])
                 self.assertEqual(row, paper * 24, (name, y))
+
+    def test_four_digit_brewing_weights_fit_without_clipping(self):
+        cases = (
+            ("pour_1000", "1000"),
+            ("pour_1125", "1125"),
+            ("hold_1000", "1000"),
+            ("hold_1125", "1125"),
+            ("drain_1000", "1000"),
+            ("drain_1125", "1125"),
+        )
+        for name, expected_text in cases:
+            for measure in (None, display.stdlib_measure):
+                ops = layout(VIEWS[name], measure=measure)
+                hero = next(op for op in ops if isinstance(op, Label) and op.x == 264 and op.anchor == "end")
+                self.assertEqual(hero.text, expected_text, (name, measure))
+                self.assertNotIn("…", hero.text, (name, measure))
+                self.assertEqual(hero.size, 96, (name, measure))
+                self.assertEqual(hero.y, 68 + round((128 - 96) * 0.86), (name, measure))
+                left = display._left(hero, text_width(hero.text, hero.size))
+                self.assertGreaterEqual(left, 24, (name, hero))
+                unit = next(op for op in ops if isinstance(op, Label) and op.x == 280 and op.y == 136)
+                self.assertEqual(unit.size, 48, (name, measure))
+                svg = ElementTree.fromstring(to_svg(ops))
+                svg_hero = next(el for el in svg.iter("{http://www.w3.org/2000/svg}text") if el.text == hero.text)
+                self.assertEqual(svg_hero.get("font-size"), "96", name)
+                self.assertEqual(svg_hero.get("font-weight"), "700", name)
+            raster = to_raster(layout(VIEWS[name], measure=display.stdlib_measure))
+            paper = bytes((0xF3, 0xF1, 0xE9))
+            for y in range(68, 200):
+                row = bytes(raster.px[y * WIDTH * 3:(y * WIDTH + 24) * 3])
+                self.assertEqual(row, paper * 24, (name, y))
+
+    def test_fit_number_ladder_and_floor(self):
+        measures = [display.stdlib_measure]
+        if find_spec("PIL") and (font := display.find_font()):
+            measures.append(display.pillow_measure(font))
+        for measure in measures:
+            # 3-digit brewing stays 128 px; 4-digit steps to 96 px; 5-digit steps to 80 px
+            self.assertEqual(display.fit_number("999", 240, measure=measure), ("999", 128))
+            self.assertEqual(display.fit_number("1000", 240, measure=measure), ("1000", 96))
+            self.assertEqual(display.fit_number("1125", 240, measure=measure), ("1125", 96))
+            self.assertEqual(display.fit_number("10000", 240, measure=measure), ("10000", 80))
+            # 4-digit dosing with decimal steps to 80 px; 5-digit steps to 64 px
+            self.assertEqual(display.fit_number("999.9", 280, measure=measure), ("999.9", 96))
+            self.assertEqual(display.fit_number("1000.0", 280, measure=measure), ("1000.0", 80))
+            self.assertEqual(display.fit_number("1050.5", 280, measure=measure), ("1050.5", 80))
+            self.assertEqual(display.fit_number("10000.0", 280, measure=measure), ("10000.0", 64))
+            # Beyond the last ladder step (48 px): continues scaling down to 24 px floor without ellipsis
+            long_num = "1234567890"
+            shown, size = display.fit_number(long_num, 240, measure=measure)
+            self.assertEqual(shown, long_num)
+            self.assertNotIn("…", shown)
+            self.assertGreaterEqual(size, 24)
+            self.assertLess(size, 48)
+            self.assertLessEqual(measure(shown, size, True), 240)
+            # Extreme value hits 24 px legibility floor without dropping characters
+            huge_num = "12345678901234567890"
+            shown_huge, size_huge = display.fit_number(huge_num, 240, measure=measure)
+            self.assertEqual(shown_huge, huge_num)
+            self.assertEqual(size_huge, 24)
+            # Rendering extreme 5-digit weight in stdlib raster succeeds with zero clipping
+            extreme_dose = HudView(Phase.PREP_DOSE, "放好粉，稳住一秒", recipe=BATCH_1125, weight_g=10000.0, lock=0.5)
+            ops = layout(extreme_dose, measure=measure)
+            hero = next(op for op in ops if isinstance(op, Label) and op.x == 304 and op.anchor == "end")
+            self.assertEqual(hero.text, "10000.0")
+            self.assertEqual(hero.size, 64)
+            to_raster(ops)
 
     def test_pillow_bold_stroke_minimum(self):
         for size in (24, 32, 48, 64, 96, 128):
@@ -254,8 +346,12 @@ class LayoutTest(unittest.TestCase):
                         self.assertTrue(48 - sw <= x0 and x1 <= 592 + sw, (name, op.text, (x0, x1)))
                     if name == "scan_en" and op.x == 392:
                         self.assertTrue(392 - sw <= x0 and x1 <= 616 + sw, (name, op.text, (x0, x1)))
-                    if name in ("dose_heavy", "dose_heavy_locked", "dose_max") and op.x == 304 and op.anchor == "end":
+                    if name in ("dose_heavy", "dose_heavy_locked", "dose_max", "dose_1000", "dose_1050") and op.x == 304 and op.anchor == "end":
                         self.assertTrue(24 <= x0 and x1 < 320, (name, op.text, (x0, x1)))
+                        self.assertNotIn("…", op.text, (name, op.text))
+                    if name in ("pour_1000", "pour_1125", "hold_1000", "hold_1125", "drain_1000", "drain_1125") and op.x == 264 and op.anchor == "end":
+                        self.assertTrue(24 <= x0 and x1 < 280, (name, op.text, (x0, x1)))
+                        self.assertNotIn("…", op.text, (name, op.text))
                     boxes.append((x0, y0, x1, y1, op.text))
                 for i, a in enumerate(boxes):
                     for b in boxes[i + 1:]:

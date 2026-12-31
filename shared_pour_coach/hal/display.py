@@ -199,6 +199,32 @@ def wrap(text: str, width: int, size: int, lines: int, *, bold: bool = False, me
     return [s.strip() for s in out]
 
 
+HERO_SIZES = (128, 96, 80, 64, 48)
+MIN_FONT_SIZE = 24
+
+
+def fit_number(
+    text: str,
+    width: int,
+    sizes: tuple[int, ...] = HERO_SIZES,
+    *,
+    bold: bool = True,
+    measure: Measure | None = None,
+    min_size: int = MIN_FONT_SIZE,
+) -> tuple[str, int]:
+    """Select the largest font size that fits `text` within `width` without ellipsis truncation."""
+    measure = measure or default_measure()
+    for size in sizes:
+        if measure(text, size, bold) <= width:
+            return text, max(min_size, size)
+    size = max(min_size, sizes[-1])
+    while size > min_size:
+        size = max(min_size, size - 8)
+        if measure(text, size, bold) <= width:
+            return text, size
+    return text, min_size
+
+
 def fit(text: str, width: int, sizes: tuple[int, ...], *, bold: bool = False, measure: Measure | None = None) -> tuple[str, int]:
     measure = measure or default_measure()
     for size in sizes:
@@ -281,7 +307,7 @@ def _bean_scan(view: HudView, measure: Measure) -> list[Op]:
 def _prep_dose(view: HudView, measure: Measure) -> list[Op]:
     recipe, locked = view.recipe, view.dose_g is not None
     weight = view.dose_g if locked else max(view.weight_g or 0.0, 0.0)
-    dose_text, dose_size = fit(f"{weight:.1f}", 280, (128, 96), bold=True, measure=measure)
+    dose_text, dose_size = fit_number(f"{weight:.1f}", 280, bold=True, measure=measure)
     dose_y = 68 + round((128 - dose_size) * 0.86)
     ops = _header("称粉", view.status) + [
         Label(304, dose_y, dose_text, dose_size, GREEN if locked else INK, "end", True), Label(320, 136, "g", 48, MUTED),
@@ -314,7 +340,9 @@ def _brewing(view: HudView, measure: Measure) -> list[Op]:
         number, unit, note = f"{weight:.0f}", "g", "等滴滤"
     else:
         number, unit, note = f"{weight:.0f}" if view.weight_g is not None else "--", f"/ {stage.target_g:.0f} g", ""
-    ops += [Label(264, 68, number, 128, INK, "end", True), Label(280, 136, unit, 48, MUTED)]  # the unit stays put while the digits change
+    number_text, number_size = fit_number(number, 240, bold=True, measure=measure)
+    number_y = 68 + round((128 - number_size) * 0.86)
+    ops += [Label(264, number_y, number_text, number_size, INK, "end", True), Label(280, 136, unit, 48, MUTED)]  # the unit stays put while the digits change
     if note:
         ops.append(Label(616, 88, note, 32, OLIVE, "end"))
     if view.state == "hold":

@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 
 RGB = tuple[int, int, int]
-SIZES = (16, 24, 32, 48, 64, 96, 128)
+SIZES = (16, 24, 32, 48, 64, 80, 96, 128)
 _FACTORS = {16: (2,), 24: (3,), 32: (2, 2), 48: (3, 2), 64: (2, 2, 2), 96: (3, 2, 2), 128: (2, 2, 2, 2)}
 
 
@@ -58,18 +58,36 @@ def _glyph(char: str, size: int) -> tuple[int, tuple[tuple[tuple[int, int, int],
     width, bits = _font().get(ord(char)) or _font()[ord("□")]
     step = width // 8
     grid = [[bits[y * step + (x >> 3)] >> (7 - (x & 7)) & 1 for x in range(width)] for y in range(16)]
-    for n in _FACTORS[size]:
+    base_size = size if size in _FACTORS else next((s for s in _FACTORS if s >= size), 128)
+    for n in _FACTORS[base_size]:
         grid = _enlarge(grid, n)
     rows = []
-    for y in range(0, len(grid), 2):
-        a, b, runs = grid[y], grid[y + 1], []
-        for x in range(0, len(a), 2):
-            cover = a[x] + a[x + 1] + b[x] + b[x + 1]
-            if cover and runs and runs[-1][2] == cover and runs[-1][0] + runs[-1][1] == x // 2:
-                runs[-1] = (runs[-1][0], runs[-1][1] + 1, cover)
-            elif cover:
-                runs.append((x // 2, 1, cover))
-        rows.append(tuple(runs))
+    if size in _FACTORS:
+        for y in range(0, len(grid), 2):
+            a, b, runs = grid[y], grid[y + 1], []
+            for x in range(0, len(a), 2):
+                cover = a[x] + a[x + 1] + b[x] + b[x + 1]
+                if cover and runs and runs[-1][2] == cover and runs[-1][0] + runs[-1][1] == x // 2:
+                    runs[-1] = (runs[-1][0], runs[-1][1] + 1, cover)
+                elif cover:
+                    runs.append((x // 2, 1, cover))
+            rows.append(tuple(runs))
+    else:
+        src_h, src_w = len(grid), len(grid[0])
+        out_w, out_h = width * size // 16, size
+        for oy in range(out_h):
+            sy0 = oy * src_h // out_h
+            sy1 = min(src_h - 1, (oy * 2 + 1) * src_h // (out_h * 2))
+            a, b, runs = grid[sy0], grid[sy1], []
+            for ox in range(out_w):
+                sx0 = ox * src_w // out_w
+                sx1 = min(src_w - 1, (ox * 2 + 1) * src_w // (out_w * 2))
+                cover = a[sx0] + a[sx1] + b[sx0] + b[sx1]
+                if cover and runs and runs[-1][2] == cover and runs[-1][0] + runs[-1][1] == ox:
+                    runs[-1] = (runs[-1][0], runs[-1][1] + 1, cover)
+                elif cover:
+                    runs.append((ox, 1, cover))
+            rows.append(tuple(runs))
     return width * size // 16, tuple(rows)
 
 
